@@ -1,4 +1,23 @@
 /*
+ * Best-effort popup guard, loaded before the Pr-xy bundle. It blocks
+ * window.open calls with no user click and popups to known ad networks.
+ * It cannot see popups created inside a cross-origin frame.
+ */
+(() => {
+  if (window.__COSMIC_POPUP_GUARD__) return;
+  window.__COSMIC_POPUP_GUARD__ = true;
+  const nativeOpen = window.open;
+  const AD_HOSTS = /(^|\.)(popads|popcash|propellerads|adsterra|monetag|exoclick|onclickads|juicyads|trafficjunky|hilltopads|adcash|clickadu|revcontent|taboola|outbrain|doubleclick|googlesyndication|highperformanceformat|profitableratecpm|effectivegatecpm)\.[a-z.]+$/i;
+  window.open = function (url, ...rest) {
+    let host = '';
+    try { host = new URL(String(url || ''), location.href).hostname; } catch (_) {}
+    if (!navigator.userActivation || !navigator.userActivation.isActive) return null;
+    if (AD_HOSTS.test(host)) return null;
+    return nativeOpen.call(window, url, ...rest);
+  };
+})();
+
+/*
  * Cosmic Pr-xy login gate.
  *
  * Shows a single "Login with your Cosmic account" form. The Pr-xy app bundle
