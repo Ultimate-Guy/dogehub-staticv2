@@ -101,3 +101,17 @@ Cosmic-hosted page in a hidden iframe and talks to it with `postMessage`.
 The gate keeps the returned token in memory only, so the CDN origin's localStorage is never written.
 Until the bridge is deployed, CDN logins fail with "Cosmic login did not respond" or
 "not reachable from this address".
+
+## Current CDN behaviour (supersedes the bridge section)
+
+The CDN login bridge was removed. Cosmic has not deployed `pr-xy-login-bridge.html`. A bridge would
+still send the typed password and the returned `account_token` through a page on the shared
+`cdn.jsdelivr.net` origin, so it was not a safe design.
+
+On `cdn.jsdelivr.net`, the gate:
+- Hides the password form and clears any stored Cosmic token on that origin.
+- Shows "Continue with Cosmic", which opens `https://cosmicv2.v75ultimate.workers.dev/apps/apps.html`.
+  The user signs in on Cosmic and launches Cosmic Pr-xy from there.
+
+The Pr-xy bundle does not open on the CDN origin. The direct login on the GitHub Pages origin
+(`https://ultimate-guy.github.io/dogehub-staticv2/`) is unchanged.
