@@ -115,3 +115,13 @@ On `cdn.jsdelivr.net`, the gate:
 
 The Pr-xy bundle does not open on the CDN origin. The direct login on the GitHub Pages origin
 (`https://ultimate-guy.github.io/dogehub-staticv2/`) is unchanged.
+
+## Single-file SVG build (sixth pass)
+
+jsDelivr cached an old `cosmic-gate.js` after the CDN change, so the CDN page kept showing the
+password form. `index.svg` now inlines the gate, theme and namespace shim. Only one file is served.
+
+- Source files: `cosmic-gate.js`, `cosmic-theme.css`, `scripts/svg-shim.js`, `scripts/svg-body.html`.
+- Rebuild after editing them: `python3 scripts/build-index-svg.py`.
+- After merging, purge `https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg`.
+  That is the only file the CDN page needs.
