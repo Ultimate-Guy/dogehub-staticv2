@@ -1,0 +1,19 @@
+name: Purge jsDelivr cache for index.svg
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Purge @main index.svg, cosmic-gate.js and cosmic-theme.css
+        run: |
+          for f in index.svg; do
+            curl -fsS "https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/$f" >/dev/null
+            echo "purged $f"
+          done
