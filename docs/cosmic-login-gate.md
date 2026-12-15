@@ -80,3 +80,24 @@ The Pr-xy engine files are unchanged: `UqXob4bh.js`, `chunks/`, `assets/`, `q/`,
 - Limit: it cannot see popups opened from inside a cross-origin frame, which is where proxied
   destination sites usually run their ads. A complete fix needs the proxied sites to be sandboxed
   without `allow-popups`, which requires changing the bundle.
+
+## CDN login bridge (fifth pass)
+
+On `cdn.jsdelivr.net`, the gate cannot call Cosmic's API directly because Cosmic's CORS allowlist
+does not include that origin, and that origin is shared by all of jsDelivr. The gate instead loads a
+Cosmic-hosted page in a hidden iframe and talks to it with `postMessage`.
+
+**Cosmic must host** `https://cosmicv2.v75ultimate.workers.dev/pr-xy-login-bridge.html`. The page must:
+
+1. Accept `message` events only from the CDN origin `https://cdn.jsdelivr.net`. Check `event.origin`
+   and that the message is `type: 'cosmic-pr-xy:login'` with `nonce`, `username`, `password`, `device`.
+2. Call `POST /api/accounts/login` on its own origin (same-origin, no CORS). Send the header
+   `X-Cosmic-Device: <device>` and the body `{username, password}`.
+3. Reply to `event.source` with `postMessage`, target origin `https://cdn.jsdelivr.net`:
+   `{type: 'cosmic-pr-xy:login-result', nonce, status, data}`. `data` is the login JSON
+   (`account_token`, `username`, `pending`, or `error`). Do not add the password to the reply.
+4. Never store the password or token. Do not log them.
+
+The gate keeps the returned token in memory only, so the CDN origin's localStorage is never written.
+Until the bridge is deployed, CDN logins fail with "Cosmic login did not respond" or
+"not reachable from this address".
