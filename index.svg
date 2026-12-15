@@ -1,22 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; inset: 0;">
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <body xmlns="http://www.w3.org/1999/xhtml" lang="en" style="margin: 0; width: 100%; height: 100%; min-height: 100vh; overflow: auto;">
+    <body xmlns="http://www.w3.org/1999/xhtml" lang="en" style="margin: 0; width: 100%; height: 100%; min-height: 100vh; overflow: auto; background: #050b11; color: #edf5ff;">
       <div id="root"></div>
-      <style><![CDATA[
-html,
-body,
-#root {
-  width: 100%;
-  min-height: 100vh;
-}
-
-body {
-  margin: 0;
-  background-size: 24px 24px;
-  opacity: 1;
-}
-      ]]></style>
       <script><![CDATA[
 (() => {
   const ns = 'http://www.w3.org/1999/xhtml';
@@ -77,33 +63,40 @@ body {
       : originalCreateElement(tagName, options);
   };
 })();
-const headNodes = [
-  { tag: 'meta', attrs: { charset: 'UTF-8' } },
-  { tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', href: '' } },
-  { tag: 'meta', attrs: { name: 'viewport', content: 'initial-scale=1, width=device-width' } },
-  { tag: 'link', attrs: { rel: 'modulepreload', href: './chunks/settingsStore.CQRFESJb.js', crossorigin: '' } },
-];
-for (const nodeDef of headNodes) {
-  const node = document.createElement(nodeDef.tag);
-  for (const [name, value] of Object.entries(nodeDef.attrs)) node.setAttribute(name, value);
-  document.head.appendChild(node);
-}
-const title = document.createElement('title');
-title.textContent = 'DogeUB';
-document.head.appendChild(title);
-const analyticsLoader = document.createElement('script');
-analyticsLoader.async = true;
-analyticsLoader.src = 'https://www.googletagmanager.com/gtag/js?id=G-HWLK0PZVBM';
-document.head.appendChild(analyticsLoader);
-const analyticsConfig = document.createElement('script');
-analyticsConfig.textContent = "window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-HWLK0PZVBM', { send_page_view: false });";
-document.head.appendChild(analyticsConfig);
-const entryScript = document.createElement('script');
-entryScript.type = 'module';
-entryScript.setAttribute('crossorigin', '');
-entryScript.src = './UqXob4bh.js';
-document.body.appendChild(entryScript);
-      ]]></script>
+]]></script>
+    
+      <style><![CDATA[
+html, body { margin: 0; min-height: 100%; background: #050b11; color: #edf5ff; }
+body { background-size: 24px 24px; opacity: 1; }
+#cosmic-gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; box-sizing: border-box; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #edf5ff; background: radial-gradient(ellipse at 50% 0%, rgba(85,201,242,.16), transparent 50%), radial-gradient(circle at 12% 18%, rgba(255,255,255,.7) 0 1px, transparent 1.5px), radial-gradient(circle at 78% 34%, rgba(255,255,255,.55) 0 1px, transparent 1.5px), radial-gradient(circle at 36% 82%, rgba(255,255,255,.5) 0 1px, transparent 1.5px), radial-gradient(circle at 90% 88%, rgba(255,255,255,.6) 0 1px, transparent 1.5px), linear-gradient(180deg, #080f1b, #050b11); }
+#cosmic-gate *, #cosmic-gate *::before, #cosmic-gate *::after { box-sizing: border-box; }
+#cosmic-gate .cg-card { width: min(420px, 96vw); padding: 30px; border: 1px solid rgba(85,201,242,.4); border-radius: 22px; background: linear-gradient(145deg, rgba(20,39,63,.92), rgba(8,15,27,.96)); box-shadow: 0 28px 90px rgba(0,0,0,.6); }
+#cosmic-gate .cg-mark { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(139,220,255,.35); border-radius: 15px; background: linear-gradient(145deg, #12a8c9, #356de6 72%, #6554dc); box-shadow: 0 8px 24px rgba(19,148,209,.3); color: #fff; font-size: 24px; font-weight: 900; }
+#cosmic-gate .cg-eyebrow { margin-top: 16px; font-size: 11px; letter-spacing: .22em; color: #8fd9f5; font-weight: 800; }
+#cosmic-gate h1 { margin: 8px 0; font-size: 28px; line-height: 1.2; letter-spacing: -.02em; }
+#cosmic-gate p { margin: 0; color: #9fb6c6; line-height: 1.5; font-size: 14px; }
+#cosmic-gate label { display: block; margin-top: 14px; font-size: 13px; color: #b7cbd5; }
+#cosmic-gate input { display: block; width: 100%; margin-top: 6px; padding: 12px 13px; border: 1px solid rgba(128,168,199,.28); border-radius: 11px; background: #071422; color: #f0f7ff; font: inherit; outline: none; }
+#cosmic-gate .cg-msg { min-height: 22px; margin-top: 12px; font-size: 13px; color: #ffbf8d; }
+#cosmic-gate .cg-primary { width: 100%; margin-top: 6px; padding: 13px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #12a8c9, #356de6 72%, #6554dc); color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 22px rgba(53,109,230,.35); }
+#cosmic-gate .cg-foot { margin-top: 18px; text-align: center; font-size: 11px; letter-spacing: .14em; color: #6f8ba0; text-transform: uppercase; }
+      ]]></style>
+      <section id="cosmic-gate" role="dialog" aria-modal="true" aria-labelledby="cg-title">
+        <div class="cg-card">
+          <div class="cg-mark" aria-hidden="true">C</div>
+          <div class="cg-eyebrow">COSMIC PR-XY</div>
+          <h1 id="cg-title">Login with your Cosmic account</h1>
+          <p>Sign in with your Cosmic account to open Cosmic Pr-xy. Accounts are created and managed by Cosmic.</p>
+          <form id="cg-form" novalidate="novalidate">
+            <label>Username<input name="username" autocomplete="username" required="required" placeholder="Your Cosmic username"/></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required="required" placeholder="Your Cosmic password"/></label>
+            <p id="cg-message" class="cg-msg" role="status" aria-live="polite"></p>
+            <button id="cg-submit" class="cg-primary" type="submit">Login with Cosmic</button>
+          </form>
+          <p class="cg-foot">Powered by Cosmic</p>
+        </div>
+      </section>
+      <script src="./cosmic-gate.js"></script>
     </body>
   </foreignObject>
 </svg>
