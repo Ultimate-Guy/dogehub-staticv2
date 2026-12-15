@@ -125,3 +125,9 @@ password form. `index.svg` now inlines the gate, theme and namespace shim. Only 
 - Rebuild after editing them: `python3 scripts/build-index-svg.py`.
 - After merging, purge `https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg`.
   That is the only file the CDN page needs.
+
+## Script order fix (seventh pass)
+
+The build put the gate script before the login markup, so `getElementById('cosmic-gate')` returned
+null, the script exited, and the form submitted natively. The browser then reloaded the page and
+cleared the fields with no error. The build now places the theme and gate scripts after the markup.
