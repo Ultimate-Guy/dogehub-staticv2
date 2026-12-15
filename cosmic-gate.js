@@ -4,11 +4,10 @@
  * Shows one "Login with your Cosmic account" form. The Pr-xy bundle
  * (UqXob4bh.js) loads only after a Cosmic login succeeds.
  *
- * Two login paths:
- *  - On the GitHub Pages origin (allowed by Cosmic CORS): direct POST to Cosmic.
- *  - On cdn.jsdelivr.net (not allowed by Cosmic CORS): credentials go to a
- *    Cosmic-hosted bridge page via postMessage, pinned to Cosmic's origin. The
- *    reply is kept in memory only. Nothing is written to localStorage on the CDN origin.
+ * - GitHub Pages origin (allowed by Cosmic CORS): direct login to Cosmic.
+ * - cdn.jsdelivr.net (not allowed by Cosmic CORS): no password is entered on
+ *   this origin. The page links to Cosmic's Apps page, where the user signs in
+ *   on Cosmic and launches Pr-xy. Nothing is stored on the CDN origin.
  *
  * The password is never stored.
  */
@@ -38,7 +37,7 @@
   window.__COSMIC_PRXY_GATE__ = true;
 
   const API = 'https://cosmicv2.v75ultimate.workers.dev';
-  const BRIDGE_URL = API + '/pr-xy-login-bridge.html';
+  const COSMIC_APPS = API + '/apps/apps.html';
   const ACCOUNT_KEY = 'cosmicCloudAccountV1';
   const CURRENT_USER_KEY = 'cosmicCurrentUserV1';
   const DEVICE_KEY = 'cosmicDeviceIdV1';
@@ -55,13 +54,8 @@
     'invalid-credentials': 'Username or password is incorrect.',
     'rate-limited': 'Too many attempts. Wait a little while, then try again.',
     'site-banned': 'This account has been blocked from Cosmic.',
-    'device-id-required': 'Cosmic could not identify this browser. Refresh and try again.',
-    'bridge-timeout': 'Cosmic login did not respond. Try again, or use the Pages login page.',
-    'bridge-unavailable': 'Cosmic login is not reachable from this address. Use the Pages login page.'
+    'device-id-required': 'Cosmic could not identify this browser. Refresh and try again.'
   };
-
-  // In-memory only on the CDN origin.
-  let memorySession = null;
 
   function deviceId() {
     try {
@@ -85,7 +79,6 @@
   }
 
   function savedAccount() {
-    if (IS_CDN) return null;
     try {
       const a = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
       const token = String(a?.account_token || a?.accountToken || '');
@@ -115,7 +108,22 @@
     (document.querySelector('body') || document.documentElement).appendChild(script);
   }
 
-  // Direct login (Pages origin, or any origin Cosmic allows).
+  // CDN origin: never take a password here. Send the user to Cosmic.
+  if (IS_CDN) {
+    clearAccount();
+    form.hidden = true;
+    const link = document.createElement('a');
+    link.href = COSMIC_APPS;
+    link.rel = 'noopener';
+    link.textContent = 'Continue with Cosmic';
+    link.className = 'cg-primary';
+    link.style.cssText = 'display:block;text-align:center;text-decoration:none;box-sizing:border-box;padding:13px;border-radius:12px;background:linear-gradient(135deg,#12a8c9,#356de6 72%,#6554dc);color:#fff;font-weight:800;margin-top:6px';
+    form.parentNode.insertBefore(link, form.nextSibling);
+    say('Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.');
+    return;
+  }
+
+  // Direct login (GitHub Pages origin, which Cosmic allows).
   async function loginDirect(username, password) {
     const res = await fetch(API + '/api/accounts/login', {
       method: 'POST',
@@ -128,46 +136,6 @@
     const type = (res.headers.get('content-type') || '').toLowerCase();
     const data = type.includes('application/json') ? await res.json().catch(() => ({})) : {};
     return { status: res.status, data };
-  }
-
-  // Login through the Cosmic-hosted bridge page (used on the CDN origin).
-  function loginViaBridge(username, password) {
-    return new Promise((resolve, reject) => {
-      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-        .map(n => n.toString(16).padStart(2, '0')).join('');
-      const frame = document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
-      let done = false;
-      const finish = (fn, value) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        window.removeEventListener('message', onMessage);
-        frame.remove();
-        fn(value);
-      };
-      const onMessage = event => {
-        if (event.origin !== new URL(BRIDGE_URL).origin || event.source !== frame.contentWindow) return;
-        const d = event.data;
-        if (!d || d.type !== 'cosmic-pr-xy:login-result' || d.nonce !== nonce) return;
-        finish(resolve, { status: d.status || 0, data: d.data || {} });
-      };
-      const timer = setTimeout(() => finish(reject, new Error('bridge-timeout')), 20000);
-      frame.onerror = () => finish(reject, new Error('bridge-unavailable'));
-      window.addEventListener('message', onMessage);
-      frame.onload = () => {
-        frame.contentWindow.postMessage({
-          type: 'cosmic-pr-xy:login',
-          nonce,
-          username,
-          password,
-          device: deviceId()
-        }, new URL(BRIDGE_URL).origin);
-      };
-      frame.src = BRIDGE_URL;
-      document.body.appendChild(frame);
-    });
   }
 
   // 'ok' | 'invalid' | 'unknown'
@@ -188,7 +156,6 @@
   }
 
   async function start() {
-    if (IS_CDN) return;
     const account = savedAccount();
     if (!account) return;
     say('Checking your Cosmic session…');
@@ -213,29 +180,22 @@
     submit.disabled = true;
     say('Logging in with Cosmic…');
     try {
-      const { status, data } = IS_CDN
-        ? await loginViaBridge(username, password)
-        : await loginDirect(username, password);
+      const { status, data } = await loginDirect(username, password);
       if (data.pending === true) {
         say('This browser is waiting for approval from the Cosmic owner. Log in again after it is approved.');
         return;
       }
-      if (status === 0 || !data.account_token) {
+      if (!(status >= 200 && status < 300) || !data.account_token) {
         say(ERRORS[data.error || data.code] || 'Login failed. Check your username and password.');
         return;
       }
       const name = String(data.username || username);
-      if (IS_CDN) {
-        memorySession = { username: name, token: String(data.account_token) };
-      } else {
-        localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ username: name, account_token: String(data.account_token) }));
-        localStorage.setItem(CURRENT_USER_KEY, name);
-      }
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ username: name, account_token: String(data.account_token) }));
+      localStorage.setItem(CURRENT_USER_KEY, name);
       form.elements.password.value = '';
       openPrxy();
-    } catch (error) {
-      const code = error && error.message;
-      say(ERRORS[code] || 'Could not reach Cosmic. Check your connection and try again.');
+    } catch (_) {
+      say('Could not reach Cosmic. Check your connection and try again.');
     } finally {
       submit.disabled = false;
     }
