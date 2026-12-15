@@ -98,10 +98,17 @@
 
   function openPrxy() {
     gate.remove();
-    const theme = document.createElement('link');
-    theme.rel = 'stylesheet';
-    theme.href = new URL('./cosmic-theme.css', document.baseURI).href;
-    (document.head || document.documentElement).appendChild(theme);
+    if (typeof window.__COSMIC_THEME_CSS__ === 'string') {
+      // Inline theme (index.svg build). No separate request, so CDN caching cannot serve an old theme.
+      const style = document.createElement('style');
+      style.textContent = window.__COSMIC_THEME_CSS__;
+      (document.head || document.documentElement).appendChild(style);
+    } else {
+      const theme = document.createElement('link');
+      theme.rel = 'stylesheet';
+      theme.href = new URL('./cosmic-theme.css', document.baseURI).href;
+      (document.head || document.documentElement).appendChild(theme);
+    }
     const script = document.createElementNS('http://www.w3.org/1999/xhtml', 'script');
     script.type = 'module';
     script.src = APP_ENTRY;
