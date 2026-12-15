@@ -71,6 +71,10 @@
 
   function openPrxy() {
     gate.remove();
+    const theme = document.createElement('link');
+    theme.rel = 'stylesheet';
+    theme.href = new URL('./cosmic-theme.css', document.baseURI).href;
+    (document.head || document.documentElement).appendChild(theme);
     const script = document.createElementNS('http://www.w3.org/1999/xhtml', 'script');
     script.type = 'module';
     script.src = APP_ENTRY;

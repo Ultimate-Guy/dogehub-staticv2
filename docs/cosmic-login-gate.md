@@ -48,3 +48,15 @@ The Pr-xy engine files are unchanged: `UqXob4bh.js`, `chunks/`, `assets/`, `q/`,
 - jsDelivr caches `@main` files. After this branch is merged, purge
   `https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg`
   or wait for the cache to expire.
+
+## Cosmic theme (second pass)
+
+- `cosmic-theme.css` overrides the Pr-xy bundle's theme variables and page background
+  with the Cosmic palette from `Ultimate-Guy/cosmic@e2114de` (`cosmic-hub.css`,
+  `apps/cosmic-pr-xy/browser.css`). The gate loads it right before the bundle.
+- `index.svg` again includes the SVG namespace shims from the original file. Without them
+  the bundle could fail to mount inside the SVG `foreignObject`.
+- The Cosmic `lessons.html` / `apps.html` pages depend on Cosmic-only scripts
+  (`settings-engine.js`, `cosmic-poki-catalog.js`, etc.) that are not in this repo, so they
+  are not copied. Their colours and layout are reproduced in the theme instead.
+- A visual check in a real browser is still required. The sandbox could not render the page.
