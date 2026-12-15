@@ -1,0 +1,50 @@
+# Cosmic Pr-xy login gate
+
+Visitors see one screen, "Login with your Cosmic account", before the Pr-xy app
+loads. There is no sign-up option in this gate: Cosmic creates and manages accounts.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `index.html` | Themed shell with the gate markup. Does not load the app bundle directly. |
+| `index.svg` | Same gate markup inside SVG `foreignObject`. Renders as a static login card on GitHub; the live login works when opened from jsDelivr. |
+| `cosmic-gate.js` | Gate logic. Verifies or creates the saved session, then loads `./UqXob4bh.js`. |
+| `favicon.ico` | Cosmic favicon. |
+
+The Pr-xy engine files are unchanged: `UqXob4bh.js`, `chunks/`, `assets/`, `q/`,
+`x/`, `y/`, `z/`, `sw.js`, `s_sw.js`, `loadersw.js`, `logo.svg`, `icon.svg`.
+
+## Cosmic contract used
+
+- API base: `https://cosmicv2.v75ultimate.workers.dev`
+- Login: `POST /api/accounts/login` with `{username, password}` and header
+  `X-Cosmic-Device`. Success returns `{username, account_token}`. Failure returns
+  an error code. `{pending: true}` means the new browser awaits owner approval.
+- Session check: `GET /api/cosmic-profile?username=…` with `Authorization: Bearer <token>`.
+  A 401 or 403 clears the saved session. Other failures keep the gate up with a retry message.
+- Storage: `localStorage.cosmicCloudAccountV1 = {username, account_token}`, the same
+  key Cosmic uses, so a Cosmic sign-in on the same origin is recognised.
+- The password is never stored by this gate.
+
+## Limits
+
+- This is a client-side gate. It keeps the app from loading in normal use. It is
+  not a security boundary, because anyone can read the static files.
+- Access checks happen only against Cosmic's API. Cosmic's own bans and device
+  approval apply.
+- The live login was not tested against the real Cosmic API from the build
+  sandbox, which has no route to that host.
+
+## Open items for the Cosmic side
+
+- `HANDOFF.md` is not present at Cosmic commit `e2114de905cff915b1cbf1438cf36a48348ca8e`.
+- The `Ultimate-Guy/cosmicpr0xy` companion repo was not readable from this sandbox
+  (HTTP 403). Its visual theme was not copied. The theme here follows the Cosmic
+  Pr-xy palette in `apps/cosmic-pr-xy/browser.css` (navy `#080f1b`/`#050b11`,
+  blue-violet gradient mark).
+- The bundled Pr-xy UI itself was not re-skinned. It is compiled output, and the
+  theme applies to the shell and gate only.
+- jsDelivr caches `@main` files. After this branch is merged, purge
+  `https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg`
+  or wait for the cache to expire.
