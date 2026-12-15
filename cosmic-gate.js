@@ -22,6 +22,22 @@
   const form = document.getElementById('cg-form');
   const message = document.getElementById('cg-message');
   const submit = document.getElementById('cg-submit');
+  // Cosmic's API only accepts requests from ultimate-guy.github.io (and its own origin).
+  // cdn.jsdelivr.net is shared by every project on jsDelivr, so a Cosmic token must never
+  // be stored there. Login is served from the Pages origin instead.
+  const LOGIN_ORIGIN = 'https://ultimate-guy.github.io/dogehub-staticv2/';
+  if (location.hostname === 'cdn.jsdelivr.net') {
+    clearAccount();
+    submit.disabled = true;
+    const link = document.createElement('a');
+    link.href = LOGIN_ORIGIN;
+    link.textContent = 'Open the login page';
+    link.style.color = '#56d8ff';
+    message.textContent = '';
+    message.append('Login is not available on this CDN address. ', link, '.');
+    form.querySelectorAll('input').forEach(input => { input.disabled = true; });
+    return;
+  }
 
   const ERRORS = {
     'invalid-credentials': 'Username or password is incorrect.',

@@ -60,3 +60,15 @@ The Pr-xy engine files are unchanged: `UqXob4bh.js`, `chunks/`, `assets/`, `q/`,
   (`settings-engine.js`, `cosmic-poki-catalog.js`, etc.) that are not in this repo, so they
   are not copied. Their colours and layout are reproduced in the theme instead.
 - A visual check in a real browser is still required. The sandbox could not render the page.
+
+## Login origin (third pass)
+
+- Cosmic's Worker returns CORS headers only for `https://ultimate-guy.github.io` and its own origin.
+  A page on `https://cdn.jsdelivr.net` therefore cannot call `/api/accounts/login`, and the gate
+  showed "Could not reach Cosmic".
+- Do not add `cdn.jsdelivr.net` to Cosmic's allowlist. jsDelivr serves every GitHub project, and
+  localStorage on that origin is shared by all of them, so an account token stored there could be
+  read by unrelated pages.
+- The gate now disables login on `cdn.jsdelivr.net`, clears any stored token there, and links to
+  `https://ultimate-guy.github.io/dogehub-staticv2/`. That page needs GitHub Pages enabled
+  (Settings → Pages → Deploy from branch `main`, folder `/`).
