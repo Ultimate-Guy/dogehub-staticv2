@@ -148,12 +148,7 @@ body { background-size: 24px 24px; opacity: 1; }
           <div class="cg-eyebrow">COSMIC PR-XY</div>
           <h1 id="cg-title">Continue with your Cosmic account</h1>
           <p>Sign in with your Cosmic account to open Cosmic Pr-xy. Accounts are created and managed by Cosmic.</p>
-          <form id="cg-form" novalidate="novalidate">
-            <label>Username<input name="username" autocomplete="username" required="required" placeholder="Your Cosmic username"/></label>
-            <label>Password<input name="password" type="password" autocomplete="current-password" required="required" placeholder="Your Cosmic password"/></label>
-            <p id="cg-message" class="cg-msg" role="status" aria-live="polite"></p>
-            <button id="cg-submit" class="cg-primary" type="submit">Login with Cosmic</button>
-          </form>
+          <a class="cg-primary" href="https://cosmicv2.v75ultimate.workers.dev/apps/apps.html" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;padding:13px;border-radius:12px;background:linear-gradient(135deg,#12a8c9,#356de6 72%,#6554dc);color:#fff;font-weight:800;margin-top:6px">Continue with Cosmic</a><p class="cg-msg" role="status">Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.</p>
           <p class="cg-foot">Powered by Cosmic</p>
         </div>
       </section>
