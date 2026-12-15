@@ -131,3 +131,15 @@ password form. `index.svg` now inlines the gate, theme and namespace shim. Only 
 The build put the gate script before the login markup, so `getElementById('cosmic-gate')` returned
 null, the script exited, and the form submitted natively. The browser then reloaded the page and
 cleared the fields with no error. The build now places the theme and gate scripts after the markup.
+
+## Same-tab Cosmic sign-in (eighth pass)
+
+The gate no longer takes a password on any origin. It shows "Continue with Cosmic", which opens
+`https://cosmicv2.v75ultimate.workers.dev/apps/apps.html` in the same tab. The user signs in on Cosmic
+and launches Cosmic Pr-xy from its Apps page.
+
+Reason: Cosmic Pr-xy opens only inside Cosmic's app wrapper, which needs a Cosmic session on the
+Cosmic origin. A DogeHub page cannot hand that session across origins.
+
+Consequence: the DogeHub proxy bundle (`UqXob4bh.js`) is no longer loaded by the gate. Keeping it
+reachable would need a Cosmic-side change.
