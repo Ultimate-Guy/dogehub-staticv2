@@ -1,0 +1,23 @@
+name: index.svg is up to date
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild index.svg from its sources
+        run: python3 scripts/build-index-svg.py
+      - name: Fail if index.svg differs from the committed file
+        run: |
+          if ! git diff --exit-code -- index.svg; then
+            echo "index.svg is stale. Run: python3 scripts/build-index-svg.py and commit the result." >&2
+            exit 1
+          fi
