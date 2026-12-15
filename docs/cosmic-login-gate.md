@@ -72,3 +72,11 @@ The Pr-xy engine files are unchanged: `UqXob4bh.js`, `chunks/`, `assets/`, `q/`,
 - The gate now disables login on `cdn.jsdelivr.net`, clears any stored token there, and links to
   `https://ultimate-guy.github.io/dogehub-staticv2/`. That page needs GitHub Pages enabled
   (Settings → Pages → Deploy from branch `main`, folder `/`).
+
+## Popup guard (fourth pass)
+
+- `cosmic-gate.js` wraps `window.open` before the Pr-xy bundle loads. It blocks calls without a
+  user click and popups to a short list of ad-network domains.
+- Limit: it cannot see popups opened from inside a cross-origin frame, which is where proxied
+  destination sites usually run their ads. A complete fix needs the proxied sites to be sandboxed
+  without `allow-popups`, which requires changing the bundle.
