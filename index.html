@@ -1,49 +1,68 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>Cosmic Pr-xy</title>
-    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
-    <meta name="viewport" content="initial-scale=1, width=device-width" />
-    <meta name="theme-color" content="#080f1b" />
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-HWLK0PZVBM"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-HWLK0PZVBM', { send_page_view: false });
-    </script>
-    <style>
-      html, body { margin: 0; min-height: 100%; background: #050b11; color: #edf5ff; }
-      body { background-size: 24px 24px; opacity: 1; }
-      #cosmic-gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; box-sizing: border-box; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #edf5ff; background: radial-gradient(ellipse at 50% 0%, rgba(85,201,242,.16), transparent 50%), radial-gradient(circle at 12% 18%, rgba(255,255,255,.7) 0 1px, transparent 1.5px), radial-gradient(circle at 78% 34%, rgba(255,255,255,.55) 0 1px, transparent 1.5px), radial-gradient(circle at 36% 82%, rgba(255,255,255,.5) 0 1px, transparent 1.5px), radial-gradient(circle at 90% 88%, rgba(255,255,255,.6) 0 1px, transparent 1.5px), linear-gradient(180deg, #080f1b, #050b11); }
-      #cosmic-gate *, #cosmic-gate *::before, #cosmic-gate *::after { box-sizing: border-box; }
-      #cosmic-gate .cg-card { width: min(420px, 96vw); padding: clamp(22px, 5vw, 34px); border: 1px solid rgba(85,201,242,.4); border-radius: 22px; background: linear-gradient(145deg, rgba(20,39,63,.92), rgba(8,15,27,.96)); box-shadow: 0 28px 90px rgba(0,0,0,.6); }
-      #cosmic-gate .cg-mark { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(139,220,255,.35); border-radius: 15px; background: linear-gradient(145deg, #12a8c9, #356de6 72%, #6554dc); box-shadow: 0 8px 24px rgba(19,148,209,.3); color: #fff; font-size: 24px; font-weight: 900; }
-      #cosmic-gate .cg-eyebrow { margin-top: 16px; font-size: 11px; letter-spacing: .22em; color: #8fd9f5; font-weight: 800; }
-      #cosmic-gate h1 { margin: 8px 0; font-size: clamp(22px, 4.5vw, 28px); line-height: 1.2; letter-spacing: -.02em; }
-      #cosmic-gate p { margin: 0; color: #9fb6c6; line-height: 1.5; font-size: 14px; }
-      #cosmic-gate label { display: block; margin-top: 14px; font-size: 13px; color: #b7cbd5; }
-      #cosmic-gate input { display: block; width: 100%; margin-top: 6px; padding: 12px 13px; border: 1px solid rgba(128,168,199,.28); border-radius: 11px; background: #071422; color: #f0f7ff; font: inherit; outline: none; }
-      #cosmic-gate input:focus { border-color: rgba(85,201,242,.8); box-shadow: 0 0 0 3px rgba(85,201,242,.15); }
-      #cosmic-gate .cg-msg { min-height: 22px; margin-top: 12px; font-size: 13px; color: #ffbf8d; }
-      #cosmic-gate .cg-primary { width: 100%; margin-top: 6px; padding: 13px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #12a8c9, #356de6 72%, #6554dc); color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 22px rgba(53,109,230,.35); }
-      #cosmic-gate .cg-primary:disabled { opacity: .6; cursor: wait; }
-      #cosmic-gate .cg-foot { margin-top: 18px; text-align: center; font-size: 11px; letter-spacing: .14em; color: #6f8ba0; text-transform: uppercase; }
-    </style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <section id="cosmic-gate" role="dialog" aria-modal="true" aria-labelledby="cg-title">
-      <div class="cg-card">
-        <div class="cg-mark" aria-hidden="true">C</div>
-        <div class="cg-eyebrow">COSMIC PR-XY</div>
-        <h1 id="cg-title">Continue with your Cosmic account</h1>
-        <p>Sign in with your Cosmic account to open Cosmic Pr-xy. Accounts are created and managed by Cosmic.</p>
-        <a id="cg-continue" class="cg-primary" target="_top" rel="noopener" href="https://cosmicv2.v75ultimate.workers.dev/apps/cosmic-pr-xy/login.html" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;padding:13px;border-radius:12px;background:linear-gradient(135deg,#12a8c9,#356de6 72%,#6554dc);color:#fff;font-weight:800;margin-top:6px">Continue with Cosmic</a><p id="cg-status" class="cg-msg" role="status">Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.</p>
-        <p class="cg-foot">Powered by Cosmic</p>
-      </div>
-    </section>
-    <script src="./cosmic-gate.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>DogeHub sign-in check</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #070d16; color: #9fb6c6; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { display: grid; place-items: center; min-height: 100vh; padding: 18px; box-sizing: border-box; text-align: center; }
+  </style>
+</head>
+<body>
+  <p>DogeHub sign-in check. This page only reports whether you are signed in to Cosmic. It does not show the Pr-xy engine.</p>
+  <script>
+  (() => {
+    'use strict';
+    // Cosmic's session page. It answers only this page, with two booleans.
+    const COSMIC = 'https://cosmicv2.v75ultimate.workers.dev';
+    const COSMIC_CHECK = COSMIC + '/apps/cosmic-pr-xy/session-check.html';
+    // Only the jsDelivr CDN may ask this page. Other sites get no reply.
+    const ALLOWED_PARENTS = ['https://cdn.jsdelivr.net'];
+    const TIMEOUT_MS = 4000;
+
+    let pending = null;      // { source, origin } for the parent that asked
+    let timer = null;
+    let cosmicLoaded = false;
+
+    const frame = document.createElement('iframe');
+    frame.title = 'Cosmic session';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+    frame.src = COSMIC_CHECK;
+    frame.addEventListener('load', () => { cosmicLoaded = true; askCosmic(); });
+    document.body.appendChild(frame);
+
+    function askCosmic() {
+      if (!pending || !cosmicLoaded || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ type: 'cosmic-prxy-session-request' }, COSMIC);
+    }
+
+    function reply(signedIn, entry) {
+      if (!pending) return;
+      const target = pending;
+      pending = null;
+      clearTimeout(timer);
+      target.source.postMessage({ type: 'dogehub-cosmic-check', signedIn, entry }, target.origin);
+    }
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (event.source === window.parent && ALLOWED_PARENTS.includes(event.origin)
+          && data && data.type === 'dogehub-cosmic-check-request') {
+        pending = { source: event.source, origin: event.origin };
+        clearTimeout(timer);
+        timer = setTimeout(() => reply(false, false), TIMEOUT_MS);
+        askCosmic();
+        return;
+      }
+      if (event.origin === COSMIC && event.source === frame.contentWindow
+          && data && data.type === 'cosmic-prxy-session') {
+        reply(data.signedIn === true, data.entry === true);
+      }
+    });
+  })();
+  </script>
+</body>
 </html>
