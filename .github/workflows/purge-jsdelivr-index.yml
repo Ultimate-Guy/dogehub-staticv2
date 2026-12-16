@@ -3,6 +3,7 @@ name: Purge jsDelivr cache for index.svg
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,9 +12,14 @@ jobs:
   purge:
     runs-on: ubuntu-latest
     steps:
-      - name: Purge @main index.svg, cosmic-gate.js and cosmic-theme.css
+      - name: Purge @main index.svg and show jsDelivr's answer
         run: |
-          for f in index.svg; do
-            curl -fsS "https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/$f" >/dev/null
-            echo "purged $f"
+          url="https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg"
+          for attempt in 1 2; do
+            body=$(curl -sS "$url")
+            echo "attempt $attempt: $body"
+            echo "$body" | grep -q '"success":true' || { echo "purge did not report success" >&2; exit 1; }
+            sleep 60
           done
+          echo "Current @main file:"
+          curl -sS "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg" | grep -c "cosmic-pr-xy/login.html"
