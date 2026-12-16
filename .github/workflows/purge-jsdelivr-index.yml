@@ -11,15 +11,20 @@ permissions:
 jobs:
   purge:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Purge @main index.svg and show jsDelivr's answer
+      - name: Request purge (HTTP must succeed)
         run: |
-          url="https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg"
-          for attempt in 1 2; do
-            body=$(curl -sS "$url")
-            echo "attempt $attempt: $body"
-            echo "$body" | grep -q '"success":true' || { echo "purge did not report success" >&2; exit 1; }
-            sleep 60
+          curl -fsS "https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg" -o /tmp/purge.json
+          cat /tmp/purge.json; echo
+      - name: Wait until @main serves the current index.svg
+        run: |
+          expected='cosmic-pr-xy/login.html'
+          url="https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg"
+          for i in $(seq 1 20); do
+            if curl -fsS "$url" | grep -q "$expected"; then
+              echo "@main is current after $i check(s)"; exit 0
+            fi
+            echo "check $i: @main still old"; sleep 60
           done
-          echo "Current @main file:"
-          curl -sS "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg" | grep -c "cosmic-pr-xy/login.html"
+          echo "@main still serves the old index.svg after 20 minutes" >&2; exit 1
