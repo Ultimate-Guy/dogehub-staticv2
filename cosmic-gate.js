@@ -1,13 +1,17 @@
 /*
- * Cosmic Pr-xy gate.
+ * DogeHub Cosmic Pr-xy gate (runs on the jsDelivr index.svg).
  *
- * Cosmic Pr-xy only opens inside Cosmic's own app wrapper, which needs a Cosmic
- * session on the Cosmic origin. This page cannot pass that session across
- * origins, so the gate does not take a password. It shows one button that opens
- * Cosmic's Apps page in the same tab. The user signs in on Cosmic and launches
- * Cosmic Pr-xy from there.
+ * 1. Asks the check page on GitHub Pages whether this browser is signed in to
+ *    Cosmic with Entry. The check page only answers the parent that asked, and
+ *    the reply carries two booleans, never a token or password.
+ * 2. Signed in with Entry: removes this gate and loads the Pr-xy engine
+ *    (./UqXob4bh.js) on this page, the same as the earlier CDN build.
+ * 3. Otherwise: shows "Continue with Cosmic", which opens Cosmic's login page in
+ *    the top window and returns here afterwards.
  *
- * Nothing is stored by this page.
+ * The check page URL is derived from this file's jsDelivr address, so a copy of
+ * the repo under another owner or name uses its own GitHub Pages site.
+ * Nothing is stored by this script.
  */
 
 /*
@@ -34,28 +38,94 @@
   if (window.__COSMIC_PRXY_GATE__) return;
   window.__COSMIC_PRXY_GATE__ = true;
 
-  const API = 'https://cosmicv2.v75ultimate.workers.dev';
-  const COSMIC_APPS = API + '/apps/apps.html';
-  const ACCOUNT_KEY = 'cosmicCloudAccountV1';
-  const CURRENT_USER_KEY = 'cosmicCurrentUserV1';
+  const COSMIC = 'https://cosmicv2.v75ultimate.workers.dev';
+  const LOGIN_PATH = '/apps/cosmic-pr-xy/login.html';
+  const CHECK_TIMEOUT_MS = 6000;
 
   const gate = document.getElementById('cosmic-gate');
-  const form = document.getElementById('cg-form');
-  const message = document.getElementById('cg-message');
-  if (!gate || !form || !message) return;
+  const button = document.getElementById('cg-continue');
+  const status = document.getElementById('cg-status');
+  if (!gate || !button || !status) return;
 
-  // Remove any Cosmic token this page stored earlier. It is no longer used here.
-  try {
-    localStorage.removeItem(ACCOUNT_KEY);
-    localStorage.removeItem(CURRENT_USER_KEY);
-  } catch (_) {}
+  // Only a jsDelivr GitHub file address gets a check page. Anything else signs out.
+  function checkPageUrl() {
+    const m = location.pathname.match(/^\/gh\/([^/]+)\/([^@/]+)@/);
+    if (location.hostname !== 'cdn.jsdelivr.net' || !m) return null;
+    return 'https://' + m[1].toLowerCase() + '.github.io/' + m[2] + '/';
+  }
 
-  form.hidden = true;
-  const link = document.createElement('a');
-  link.href = COSMIC_APPS;
-  link.textContent = 'Continue with Cosmic';
-  link.className = 'cg-primary';
-  link.style.cssText = 'display:block;text-align:center;text-decoration:none;box-sizing:border-box;padding:13px;border-radius:12px;background:linear-gradient(135deg,#12a8c9,#356de6 72%,#6554dc);color:#fff;font-weight:800;margin-top:6px';
-  form.parentNode.insertBefore(link, form.nextSibling);
-  message.textContent = 'Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.';
+  // Send the user to Cosmic's login and back to this exact file afterwards.
+  const here = new URL(location.href);
+  here.search = '';
+  here.hash = '';
+  const loginUrl = new URL(LOGIN_PATH, COSMIC);
+  loginUrl.searchParams.set('return', here.href);
+  button.href = loginUrl.href;
+  button.target = '_top';
+  button.rel = 'noopener';
+
+  button.hidden = true;
+  status.textContent = 'Checking your Cosmic sign-in...';
+
+  let finished = false;
+  let timer = null;
+  let frame = null;
+  let origin = null;
+
+  function startEngine() {
+    gate.remove();
+    const entry = document.createElement('script');
+    entry.type = 'module';
+    entry.setAttribute('crossorigin', '');
+    entry.src = './UqXob4bh.js';
+    document.body.appendChild(entry);
+  }
+
+  function showSignIn(message) {
+    status.textContent = message;
+    button.hidden = false;
+  }
+
+  function finish(signedIn, entry) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    window.removeEventListener('message', onMessage);
+    if (frame) frame.remove();
+    if (signedIn && entry) {
+      startEngine();
+    } else if (signedIn) {
+      showSignIn('You are signed in to Cosmic, but Cosmic Entry is required to open Cosmic Pr-xy.');
+    } else {
+      showSignIn('Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.');
+    }
+  }
+
+  function onMessage(event) {
+    if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
+    const data = event.data;
+    if (!data || data.type !== 'dogehub-cosmic-check') return;
+    finish(data.signedIn === true, data.entry === true);
+  }
+
+  const checkUrl = checkPageUrl();
+  if (!checkUrl) {
+    showSignIn('Sign in on Cosmic to open Cosmic Pr-xy. Your password is not entered on this page.');
+    return;
+  }
+  origin = new URL(checkUrl).origin;
+
+  frame = document.createElement('iframe');
+  frame.title = 'Cosmic sign-in check';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+  frame.src = checkUrl;
+  frame.addEventListener('load', () => {
+    if (!finished && frame && frame.contentWindow) {
+      frame.contentWindow.postMessage({ type: 'dogehub-cosmic-check-request' }, origin);
+    }
+  });
+  window.addEventListener('message', onMessage);
+  timer = setTimeout(() => finish(false, false), CHECK_TIMEOUT_MS);
+  document.body.appendChild(frame);
 })();
