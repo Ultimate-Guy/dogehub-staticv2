@@ -143,3 +143,15 @@ Cosmic origin. A DogeHub page cannot hand that session across origins.
 
 Consequence: the DogeHub proxy bundle (`UqXob4bh.js`) is no longer loaded by the gate. Keeping it
 reachable would need a Cosmic-side change.
+
+## Standalone Pr-xy sign-in (ninth pass)
+
+The "Continue with Cosmic" button now opens `https://cosmicv2.v75ultimate.workers.dev/apps/cosmic-pr-xy/login.html`
+in the top window (`target="_top"`), so it also works when DogeHub is framed in Cosmic Apps.
+
+- The login page is public and standalone. It signs in with Cosmic's account API and does not
+  grant Entry. A signed-in user without Entry sees the Entry-required message, not a broken page.
+- The return link is limited to the pinned jsDelivr `index.svg` and the GitHub Pages DogeHub paths.
+- `cosmic-gate.js` is no longer active on the page: it exits early because the password form it
+  expects was removed. Its `apps/apps.html` constant is stale and is kept only as dead code.
+- The earlier "Same-tab Cosmic sign-in" section describes the previous `apps/apps.html` flow.
