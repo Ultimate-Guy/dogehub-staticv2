@@ -14,9 +14,10 @@ root = pathlib.Path(__file__).resolve().parent.parent
 gate = (root / "cosmic-gate.js").read_text()
 theme = (root / "cosmic-theme.css").read_text()
 shim = (root / "scripts" / "svg-shim.js").read_text()
+look = (root / "scripts" / "cosmic-look.js").read_text()
 body = (root / "scripts" / "svg-body.html").read_text()
 
-for name, text in (("cosmic-gate.js", gate), ("cosmic-theme.css", theme), ("svg-shim.js", shim)):
+for name, text in (("cosmic-gate.js", gate), ("cosmic-theme.css", theme), ("svg-shim.js", shim), ("cosmic-look.js", look)):
     if "]]>" in text or "</script" in text.lower():
         raise SystemExit(f"{name} contains a sequence that breaks inline SVG")
 
@@ -28,6 +29,7 @@ out = (
     + body.replace("%%SHIM%%", "<script><![CDATA[\n" + shim + "]]></script>")
             .replace("%%THEME%%", "<script><![CDATA[\n" + theme_js + "]]></script>")
             .replace("%%GATE%%", "<script><![CDATA[\n" + gate + "]]></script>")
+            .replace("%%LOOK%%", "<script><![CDATA[\n" + look + "]]></script>")
     + '  </foreignObject>\n</svg>\n'
 )
 (root / "index.svg").write_text(out)
