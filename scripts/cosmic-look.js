@@ -127,10 +127,16 @@
     queued = true;
     setTimeout(() => { queued = false; applyTheme(); tidy(); }, 50);
   }
+  // Watch the whole document, not one body element: the engine can replace
+  // the body after it loads. A timer re-checks in case a change is missed.
   const start = () => {
+    if (window.__COSMIC_LOOK_RAN__) return;
+    window.__COSMIC_LOOK_RAN__ = true;
     tidy();
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'title', 'aria-label', 'alt'] });
+    new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'title', 'aria-label', 'alt'] });
+    setInterval(() => { applyTheme(); tidy(); }, 1500);
   };
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start);
+  setTimeout(start, 3000);
 })();
