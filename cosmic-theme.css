@@ -1,35 +1,38 @@
-/* Cosmic theme for the Pr-xy app shell: black base with blue accents.
- * Overrides the engine's theme variables and page background. */
+/* Cosmic theme for the Pr-xy app shell: deep blue and black.
+ * Overrides the engine's theme variables, page background and accents. */
 [class] {
-  --nav-bg: rgba(2, 6, 14, .92) !important;
-  --nav-border: rgba(56, 130, 255, .32) !important;
-  --search-border: rgba(56, 130, 255, .36) !important;
-  --search-bg: rgba(4, 12, 28, .9) !important;
-  --search-ph: #7f97b8 !important;
-  --search-color: #e8f1ff !important;
-  --settings-panel: rgba(4, 12, 28, .97) !important;
-  --settings-border: rgba(56, 130, 255, .32) !important;
-  --apps-bg: rgba(4, 12, 28, .9) !important;
-  --apps-border: rgba(56, 130, 255, .32) !important;
-  --apps-text: #e8f1ff !important;
-  --apps-ph: #7f97b8 !important;
-  --item-bg: rgba(8, 20, 44, .92) !important;
-  --item-border: rgba(56, 130, 255, .32) !important;
+  --nav-bg: rgba(3, 12, 32, .94) !important;
+  --nav-border: rgba(64, 140, 255, .55) !important;
+  --search-border: rgba(64, 140, 255, .6) !important;
+  --search-bg: rgba(6, 22, 56, .92) !important;
+  --search-ph: #8fb4e8 !important;
+  --search-color: #eaf4ff !important;
+  --settings-panel: rgba(6, 22, 56, .97) !important;
+  --settings-border: rgba(64, 140, 255, .55) !important;
+  --apps-bg: rgba(6, 22, 56, .92) !important;
+  --apps-border: rgba(64, 140, 255, .55) !important;
+  --apps-text: #eaf4ff !important;
+  --apps-ph: #8fb4e8 !important;
+  --item-bg: rgba(10, 34, 84, .92) !important;
+  --item-border: rgba(64, 140, 255, .5) !important;
 }
 html, body {
-  background-color: #000008 !important;
+  background-color: #010517 !important;
   background-image:
-    radial-gradient(circle at 15% 0%, rgba(40, 110, 255, .16), transparent 30%),
-    radial-gradient(circle at 90% 90%, rgba(20, 60, 200, .12), transparent 32%),
-    radial-gradient(circle at 12% 18%, rgba(200, 225, 255, .7) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 78% 34%, rgba(200, 225, 255, .55) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 36% 82%, rgba(200, 225, 255, .5) 0 1px, transparent 1.5px) !important;
-  color: #e8f1ff !important;
+    radial-gradient(circle at 15% 0%, rgba(40, 110, 255, .32), transparent 36%),
+    radial-gradient(circle at 88% 100%, rgba(30, 80, 230, .26), transparent 38%),
+    linear-gradient(180deg, #03102e 0%, #010517 60%, #000212 100%) !important;
+  color: #eaf4ff !important;
 }
 #root { background: transparent !important; }
 
-/* Blue accents on controls, links and tabs. */
-a, button, [role="tab"], [role="button"] { color: #9fd0ff !important; }
-input, textarea, [role="searchbox"] { border-color: rgba(56, 130, 255, .45) !important; }
-button:hover, a:hover { color: #d7ecff !important; }
-::selection { background: rgba(56, 130, 255, .45); }
+/* Blue accents on the header, controls, links, inputs and tabs. */
+header, nav, [role="banner"] { border-bottom-color: rgba(64, 140, 255, .55) !important; }
+a, [role="tab"] { color: #9fd0ff !important; }
+button { color: #eaf4ff !important; border-color: rgba(64, 140, 255, .5) !important; }
+button:not([disabled]):hover { background-color: rgba(40, 110, 255, .35) !important; }
+input, textarea, [role="searchbox"] {
+  border-color: rgba(64, 140, 255, .65) !important;
+  box-shadow: 0 0 0 1px rgba(64, 140, 255, .25), 0 0 18px rgba(40, 110, 255, .18) !important;
+}
+::selection { background: rgba(64, 140, 255, .5); }
