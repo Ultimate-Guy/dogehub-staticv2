@@ -1,31 +1,29 @@
-/* Cosmic theme for the Pr-xy app shell.
- * Palette taken from Ultimate-Guy/cosmic@e2114de cosmic-hub.css and
- * apps/cosmic-pr-xy/browser.css (navy base, cyan accent, violet gradient).
- * Overrides the bundle's theme variables and page background. */
+/* Cosmic theme for the Pr-xy app shell: black base with blue accents.
+ * Overrides the engine's theme variables and page background. */
 [class] {
-  --nav-bg: rgba(5, 11, 18, .9) !important;
-  --nav-border: rgba(45, 204, 255, .28) !important;
-  --search-border: rgba(45, 204, 255, .28) !important;
-  --search-bg: rgba(9, 20, 29, .86) !important;
-  --search-ph: #91a9b6 !important;
-  --search-color: #edf8ff !important;
-  --settings-panel: rgba(9, 20, 29, .96) !important;
-  --settings-border: rgba(45, 204, 255, .28) !important;
-  --apps-bg: rgba(9, 20, 29, .86) !important;
-  --apps-border: rgba(45, 204, 255, .28) !important;
-  --apps-text: #edf8ff !important;
-  --apps-ph: #91a9b6 !important;
-  --item-bg: rgba(14, 31, 42, .9) !important;
-  --item-border: rgba(45, 204, 255, .28) !important;
+  --nav-bg: rgba(2, 6, 14, .92) !important;
+  --nav-border: rgba(56, 130, 255, .32) !important;
+  --search-border: rgba(56, 130, 255, .36) !important;
+  --search-bg: rgba(4, 12, 28, .9) !important;
+  --search-ph: #7f97b8 !important;
+  --search-color: #e8f1ff !important;
+  --settings-panel: rgba(4, 12, 28, .97) !important;
+  --settings-border: rgba(56, 130, 255, .32) !important;
+  --apps-bg: rgba(4, 12, 28, .9) !important;
+  --apps-border: rgba(56, 130, 255, .32) !important;
+  --apps-text: #e8f1ff !important;
+  --apps-ph: #7f97b8 !important;
+  --item-bg: rgba(8, 20, 44, .92) !important;
+  --item-border: rgba(56, 130, 255, .32) !important;
 }
 html, body {
-  background-color: #050b12 !important;
+  background-color: #000008 !important;
   background-image:
-    radial-gradient(circle at 15% 0%, rgba(45, 204, 255, .12), transparent 28%),
-    radial-gradient(circle at 90% 90%, rgba(80, 100, 255, .08), transparent 30%),
-    radial-gradient(circle at 12% 18%, rgba(255,255,255,.7) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 78% 34%, rgba(255,255,255,.55) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 36% 82%, rgba(255,255,255,.5) 0 1px, transparent 1.5px) !important;
-  color: #edf8ff !important;
+    radial-gradient(circle at 15% 0%, rgba(40, 110, 255, .16), transparent 30%),
+    radial-gradient(circle at 90% 90%, rgba(20, 60, 200, .12), transparent 32%),
+    radial-gradient(circle at 12% 18%, rgba(200, 225, 255, .7) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 78% 34%, rgba(200, 225, 255, .55) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 36% 82%, rgba(200, 225, 255, .5) 0 1px, transparent 1.5px) !important;
+  color: #e8f1ff !important;
 }
 #root { background: transparent !important; }
