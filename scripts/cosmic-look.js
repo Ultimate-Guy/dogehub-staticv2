@@ -15,6 +15,8 @@
   const BRAND = 'Cosmic Pr-xy';
   const HIDE_LABELS = ['Discord', 'Bookmarks', 'Support us', 'Disable Ads', 'about:blank', 'Games'];
   const HIDE_ATTR = 'data-cosmic-hidden';
+  // Matched inside short leaf labels, so icons or extra spacing still match.
+  const HIDE_PARTIAL = ['Support us', 'Disable Ads', 'about:blank', 'Discord', 'Bookmarks'];
   const LOGO_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="56" viewBox="0 0 260 56">' +
     '<text x="0" y="40" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="34" font-weight="700" fill="#e6f4ff">Cosmic Pr-xy</text>' +
@@ -100,10 +102,19 @@
       const box = h.closest('section,[role="region"]') || h.parentElement;
       if (box && box !== document.body) box.setAttribute(HIDE_ATTR, '1');
     }
+    // The DogeHub Games link (exact text, may have an icon). Cosmic's back button is "← Games", so it doesn't match.
+    for (const el of document.body.querySelectorAll('a,button,div,li,span')) {
+      if (el.hasAttribute(HIDE_ATTR) || el.textContent.trim() !== 'Games') continue;
+      const inner = [...el.querySelectorAll('*')].some((c) => c.textContent.trim() === 'Games');
+      if (!inner) hideLabelItem(el, 'Games');
+    }
     for (const el of document.body.querySelectorAll('*')) {
       if (el.children.length !== 0 || el.hasAttribute(HIDE_ATTR)) continue;
       const text = el.textContent.trim();
-      if (HIDE_LABELS.includes(text)) hideLabelItem(el, text);
+      // Games is an exact match, so Cosmic's "← Games" back button is kept.
+      if (text === 'Games') { hideLabelItem(el, text); continue; }
+      const hit = HIDE_PARTIAL.find((label) => text.toLowerCase().includes(label.toLowerCase()));
+      if (hit && text.length <= hit.length + 24) hideLabelItem(el, text);
     }
     swapLogos();
     renameBrand();
