@@ -15,6 +15,7 @@
   const BRAND = 'Cosmic Pr-xy';
   const HIDE_LABELS = ['Discord', 'Bookmarks', 'Support us', 'Disable Ads', 'about:blank', 'Games'];
   const HIDE_ATTR = 'data-cosmic-hidden';
+  const norm = (t) => String(t || '').replace(/[\s\u00a0\u200b]+/g, ' ').trim().toLowerCase();
   // Matched inside short leaf labels, so icons or extra spacing still match.
   const HIDE_PARTIAL = ['Support us', 'Disable Ads', 'about:blank', 'Discord', 'Bookmarks'];
   const LOGO_SVG =
@@ -110,11 +111,19 @@
     }
     for (const el of document.body.querySelectorAll('*')) {
       if (el.children.length !== 0 || el.hasAttribute(HIDE_ATTR)) continue;
-      const text = el.textContent.trim();
+      const text = norm(el.textContent);
       // Games is an exact match, so Cosmic's "← Games" back button is kept.
-      if (text === 'Games') { hideLabelItem(el, text); continue; }
-      const hit = HIDE_PARTIAL.find((label) => text.toLowerCase().includes(label.toLowerCase()));
-      if (hit && text.length <= hit.length + 24) hideLabelItem(el, text);
+      if (text === 'games') { hideLabelItem(el, el.textContent.trim()); continue; }
+      const hit = HIDE_PARTIAL.find((label) => text.includes(label.toLowerCase()));
+      if (hit && text.length <= hit.length + 24) hideLabelItem(el, el.textContent.trim());
+    }
+    // Bottom bar: any fixed-position bar at the bottom that carries these labels.
+    for (const el of document.body.querySelectorAll('div,footer,nav,section,aside')) {
+      if (el.hasAttribute(HIDE_ATTR)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+      const text = norm(el.textContent);
+      if (HIDE_PARTIAL.some((label) => text.includes(label.toLowerCase()))) el.setAttribute(HIDE_ATTR, '1');
     }
     swapLogos();
     renameBrand();
