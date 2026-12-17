@@ -27,3 +27,9 @@ html, body {
   color: #e8f1ff !important;
 }
 #root { background: transparent !important; }
+
+/* Blue accents on controls, links and tabs. */
+a, button, [role="tab"], [role="button"] { color: #9fd0ff !important; }
+input, textarea, [role="searchbox"] { border-color: rgba(56, 130, 255, .45) !important; }
+button:hover, a:hover { color: #d7ecff !important; }
+::selection { background: rgba(56, 130, 255, .45); }
