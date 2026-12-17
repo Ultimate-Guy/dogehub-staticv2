@@ -23,7 +23,7 @@
   if (window.__COSMIC_POPUP_GUARD__) return;
   window.__COSMIC_POPUP_GUARD__ = true;
   const nativeOpen = window.open;
-  const AD_HOSTS = /(^|\.)(popads|popcash|propellerads|adsterra|monetag|exoclick|onclickads|juicyads|trafficjunky|hilltopads|adcash|clickadu|revcontent|taboola|outbrain|doubleclick|googlesyndication|highperformanceformat|profitableratecpm|effectivegatecpm)\.[a-z.]+$/i;
+  const AD_HOSTS = /(^|\.)(overhearappointdare|popads|popcash|propellerads|adsterra|monetag|exoclick|onclickads|juicyads|trafficjunky|hilltopads|adcash|clickadu|revcontent|taboola|outbrain|doubleclick|googlesyndication|highperformanceformat|profitableratecpm|effectivegatecpm)\.[a-z.]+$/i;
   window.open = function (url, ...rest) {
     let host = '';
     try { host = new URL(String(url || ''), location.href).hostname; } catch (_) {}

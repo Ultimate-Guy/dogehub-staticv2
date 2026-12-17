@@ -64,6 +64,19 @@
     if (document.title !== BRAND_TO) document.title = BRAND_TO;
   }
 
+  // Block links that go to known ad hosts, including ones opened in a new tab.
+  const AD_HOST = /(^|\.)(overhearappointdare\.com|popads\.net|popcash\.net|propellerads\.com|adsterra\.com|monetag\.com|exoclick\.com|onclickads\.net|juicyads\.com|trafficjunky\.net|hilltopads\.net|adcash\.com|clickadu\.com)$/i;
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!link) return;
+    let host = '';
+    try { host = new URL(link.href, location.href).hostname; } catch (_) {}
+    if (AD_HOST.test(host)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
   applyTheme();
   let queued = false;
   function schedule() {
