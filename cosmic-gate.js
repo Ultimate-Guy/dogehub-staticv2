@@ -72,8 +72,48 @@
   let frame = null;
   let origin = null;
 
-  function startEngine() {
+  // Default Wisp server for Pr-xy. The engine reads `wServer` from the saved
+  // options (IndexedDB `dub-opt`, key `options`). A user's own choice in
+  // Settings > Advanced > Wisp Config is kept; this only fills an empty value,
+  // which replaces the engine's remote default server list.
+  const WISP_DEFAULT = 'wss://rook.hciledcloud.com/sync/';
+
+  function seedWisp() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) return resolve();
+      const req = indexedDB.open('dub-opt');
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv');
+      };
+      req.onerror = () => resolve();
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) { db.close(); return resolve(); }
+        const tx = db.transaction('kv', 'readwrite');
+        const store = tx.objectStore('kv');
+        const get = store.get('options');
+        get.onsuccess = () => {
+          let opts = {};
+          try {
+            const raw = get.result;
+            opts = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : {};
+          } catch (e) { opts = {}; }
+          if (!opts || typeof opts !== 'object') opts = {};
+          if (!opts.wServer) {
+            opts.wServer = WISP_DEFAULT;
+            // The engine stores options as a plain object, not a JSON string.
+            store.put(opts, 'options');
+          }
+        };
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = tx.onabort = () => { db.close(); resolve(); };
+      };
+    });
+  }
+
+  async function startEngine() {
     gate.remove();
+    await seedWisp();
     const entry = document.createElement('script');
     entry.type = 'module';
     entry.setAttribute('crossorigin', '');
