@@ -36,3 +36,33 @@ input, textarea, [role="searchbox"] {
   box-shadow: 0 0 0 1px rgba(64, 140, 255, .25), 0 0 18px rgba(40, 110, 255, .18) !important;
 }
 ::selection { background: rgba(64, 140, 255, .5); }
+
+/* Starfield: drifting stars behind the whole shell. Decorative only. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, #ffffff, transparent),
+    radial-gradient(1px 1px at 120px 80px, #bfe0ff, transparent),
+    radial-gradient(1.5px 1.5px at 200px 150px, #9fd0ff, transparent),
+    radial-gradient(1px 1px at 60px 170px, #ffffff, transparent),
+    radial-gradient(1px 1px at 170px 20px, #8fb4e8, transparent);
+  background-size: 240px 200px;
+  opacity: .75;
+  animation: cosmic-drift 120s linear infinite;
+}
+@keyframes cosmic-drift {
+  from { background-position: 0 0; }
+  to { background-position: -2400px 1000px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+
+/* Glow on the top bar so it reads as a Cosmic console. */
+header, nav, [role="banner"] {
+  box-shadow: 0 0 24px rgba(40, 110, 255, .28) !important;
+}
