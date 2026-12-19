@@ -50,11 +50,18 @@ function responseCategory(raw) {
     return hostname===new URL(probe.url).hostname ? 'probe-host' : hostname==='www.google.com' || hostname==='google.com' ? 'google' : 'other-host';
   } catch { return 'unrecognized'; }
 }
+const patchPath=process.env.DOGEHUB_TRANSPORT_TEST_FILE;
+const patchedTransport=patchPath ? await readFile(patchPath,'utf8') : null;
+let patchedModuleRequests=0;
 let rendered=false, attemptedProxyFrame=false, serviceWorkers=0;
 let probeError;
 const pageSignals=new Set();
 try {
   const context=await browser.newContext({serviceWorkers:'allow'});
+  if (patchedTransport) await context.route(pinnedBase+'x/a.mjs', route => {
+    patchedModuleRequests++;
+    return route.fulfill({status:200,contentType:'text/javascript',body:patchedTransport});
+  });
   await context.route(wrapper,route=>route.fulfill({status:200,headers:Object.fromEntries(response.headers),body:html}));
   await context.route(pages,route=>route.fulfill({contentType:'text/html',body:`<!doctype html><script>
     addEventListener('message',event=>{
@@ -171,8 +178,8 @@ try {
     .flatMap(event=>(event.params?.headers??[]).filter(line=>/^HTTP\/\S+ \d{3}\b/.test(line)).map(line=>line.split(' ')[1]));
   const count=type=>transport.filter(event=>event.type===type && [1,2].includes(event.params?.opcode) && event.params.payload_length>0).length;
   const sent=count(types.WEBSOCKET_SENT_FRAME_HEADER), received=count(types.WEBSOCKET_RECV_FRAME_HEADER);
-  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
-  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount) {
+  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; patched module requests=${patchedModuleRequests}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
+  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount || (patchedTransport && !patchedModuleRequests)) {
     console.error(`::error title=Rook browser smoke::Failed to ${stage}. ${evidence}.`);
     throw probeError ?? new Error(failureCount ? 'A navigation returned a server error.' : 'The real Rook navigation was not verified.');
   }
