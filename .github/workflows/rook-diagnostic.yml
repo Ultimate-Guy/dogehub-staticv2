@@ -1,0 +1,44 @@
+name: Rook candidate browser diagnostic
+on:
+  push:
+    branches: ['arena/9d87128b-dogehub-staticv2']
+    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Candidate Rook browser check (${{ matrix.probe }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [example, iana]
+    steps:
+      - name: Check out this diagnostic
+        uses: actions/checkout@v4
+        with:
+          path: dogehub
+          persist-credentials: false
+      - name: Check out the reviewed Cosmic candidate
+        uses: actions/checkout@v4
+        with:
+          repository: Ultimate-Guy/cosmic
+          ref: 2aad421ad357bcd120a19b4b57721a729439e4fc
+          path: cosmic
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependency
+        working-directory: cosmic
+        run: npm install --no-save playwright-core@1.55.0
+      - name: Run direct and Rook page checks
+        working-directory: cosmic
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          COSMIC_ROOK_PROBE: ${{ matrix.probe }}
+        run: |
+          cp ../dogehub/scripts/rook-live-smoke.mjs scripts/rook-live-smoke.mjs
+          node scripts/rook-live-smoke.mjs
