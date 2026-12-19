@@ -56,7 +56,7 @@ try {
   stage='load actual pinned CDN inside candidate wrapper';
   page.on('response',response=>{
     if(proxyRoute(response.url()) && response.request().isNavigationRequest()) {
-      proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'})`);
+      proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'}, stage=${stage})`);
     }
   });
   await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:20000});
