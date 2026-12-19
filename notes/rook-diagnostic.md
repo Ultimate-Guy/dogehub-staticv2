@@ -7,3 +7,9 @@ Cosmic PR #295 is a draft and was not deployed. Its browser smoke test at candid
 The isolated 2.1.0 experiment now uses the upstream reference controller's required browser scripts. A local browser test exercises HTML and JavaScript through a loopback-restricted Wisp server and checks a closed-relay negative control. It is not integrated with the production launcher, Cosmic sign-in, or the Rook server.
 
 Rollback warning: the old launcher is still a rollback target, but browser storage may retain the Rook URL. Reopening that launcher does not guarantee the previous Wisp setting is restored.
+
+## Results on 2026-12-19
+
+The corrected [browser diagnostic](https://github.com/Ultimate-Guy/dogehub-staticv2/actions/runs/50526569811) rendered both public pages through the candidate launcher and exchanged data in both directions with the real Rook server. The Example Domain run reported a 200 service-worker navigation. The IANA run reported both a 500 and a 200 for the probe host before the expected page was rendered; the 500 body did not match the small set of recorded error signatures. An earlier run recorded a 500 and 200 for Example Domain too. Thus the obsolete heading assertion explains a plausible original false negative, but intermittent 500 responses remain unexplained. These checks use a fixture sign-in reply, not a live account.
+
+No deployment was made: the observed intermittent errors and untested real-account/live rollout do not meet an error-free release criterion. Cosmic PR #295 remains the review point. Before deployment, investigate the 500 responses and rerun the real account sign-in and target page tests; do not rely exclusively on example.com, which advises against operational monitoring.
