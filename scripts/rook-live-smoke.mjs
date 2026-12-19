@@ -33,6 +33,20 @@ let stage='load actual pinned CDN inside candidate wrapper';
 const pinnedBase=new URL('.',cdn).href;
 const proxyRoute=url=>url.startsWith(pinnedBase) && /^(?:q\/r\/|k\/)/.test(url.slice(pinnedBase.length));
 const proxyResponses=new Set();
+// Report only destination host categories, not arbitrary proxied URLs or bodies.
+function responseCategory(raw) {
+  try {
+    const url=new URL(raw), rest=url.pathname.slice(new URL(pinnedBase).pathname.length);
+    if (!rest.startsWith('q/r/')) return rest.startsWith('k/') ? 'other-engine' : 'unknown';
+    const encoded=rest.slice(4).match(/^[a-f0-9]+/i)?.[0] || '';
+    if (encoded.length < 2 || encoded.length % 2) return 'unrecognized';
+    const key=Buffer.from(Buffer.from(new Date().toISOString().slice(0,10)+url.host).toString('base64').split('').reverse().join('').slice(6));
+    const bytes=Buffer.from(encoded,'hex');
+    const decoded=Buffer.from(bytes.map((byte,index)=>byte ^ key[index%8])).toString();
+    const hostname=new URL(decoded).hostname;
+    return hostname===new URL(probe.url).hostname ? 'probe-host' : hostname==='www.google.com' || hostname==='google.com' ? 'google' : 'other-host';
+  } catch { return 'unrecognized'; }
+}
 let rendered=false, attemptedProxyFrame=false, serviceWorkers=0;
 let probeError;
 const pageSignals=new Set();
@@ -56,7 +70,7 @@ try {
   stage='load actual pinned CDN inside candidate wrapper';
   page.on('response',response=>{
     if(proxyRoute(response.url()) && response.request().isNavigationRequest()) {
-      proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'}, stage=${stage})`);
+      proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'}, stage=${stage}, destination=${responseCategory(response.url())})`);
     }
   });
   await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:20000});
