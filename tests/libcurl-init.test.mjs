@@ -7,7 +7,7 @@ const classStart = source.indexOf('var LibcurlClient = class {');
 const classEnd = source.indexOf('\nexport {', classStart);
 assert.ok(classStart >= 0 && classEnd > classStart, 'transport class must be present');
 
-function runtime(ready = false) {
+function runtime(ready = false, { timeoutImmediately = false } = {}) {
   const events = new EventTarget();
   let sessions = 0;
   const websocketCalls = [];
@@ -22,7 +22,7 @@ function runtime(ready = false) {
       set_connections(...args) { this.connections = args; }
     }
   };
-  const sandbox = { libcurl, URL, Error, TypeError, String, setTimeout, clearTimeout };
+  const sandbox = { libcurl, URL, Error, TypeError, String, setTimeout: timeoutImmediately ? callback => setTimeout(callback, 0) : setTimeout, clearTimeout };
   vm.runInNewContext(source.slice(classStart, classEnd) + '\nglobalThis.Transport=LibcurlClient;', sandbox);
   return { libcurl, Client: sandbox.Transport, sessions: () => sessions, websocketCalls };
 }
@@ -63,4 +63,11 @@ function runtime(ready = false) {
   r.libcurl.ready = true; await client.init();
   assert.equal(client.ready, true); assert.equal(r.sessions(), 1, 'a later retry can initialize');
 }
-console.log('PASS: delayed, concurrent, ready, and aborted WASM initialization');
+{
+  const r = runtime(false, { timeoutImmediately: true });
+  const client = new r.Client({ wisp: 'ws://localhost:1234/' });
+  await assert.rejects(client.init(), /WASM initialization timed out/);
+  assert.equal(client.ready, false); assert.equal(r.sessions(), 0);
+  r.libcurl.ready = true; await client.init(); assert.equal(client.ready, true);
+}
+console.log('PASS: delayed, concurrent, ready, aborted, and timed-out WASM initialization');

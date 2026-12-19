@@ -18,7 +18,7 @@ Use a dedicated local origin and browser profile: the experiment registers a ser
 
 - `npm ci` and `npm run build` passed in the development environment. Vite warns about an unresolved `epoxy.wasm` URL; the package's bundled initializer embeds WASM, but the local browser test initialized it successfully; other deployment environments remain unverified.
 - A headless Chromium test rendered a local HTML page and executed its JavaScript through a loopback-only Wisp server. A fresh-profile negative control using a closed relay port did not reach the origin or render the sentinel. Run `CHROME_PATH=/path/to/chromium npm run test:local` (Chromium system libraries must be installed). This tests only the isolated experiment, not the production launcher or Rook.
-- Live Rook, saved custom settings, compatibility with the existing launcher, sign-in behavior, and negative controls remain untested for this spike.
+- Live Rook, compatibility with the existing launcher, and real account sign-in remain untested for this spike. The separate `npm run test:gate` checks the existing launcher gate and saved Wisp handling with fixture-only sign-in and a stub engine; it does not test the 2.1.0 integration.
 - Stable `@mercuryworkshop/scramjet` was 2.1.0 when checked; 3.0.0-alpha.1 was also tagged alpha. This spike intentionally avoids alpha releases.
 
 The pre-PR #27 rollback commit is [86a8d8fb2872460e0cc9f6d89c31833dbd783fbb](https://github.com/Ultimate-Guy/dogehub-staticv2/commit/86a8d8fb2872460e0cc9f6d89c31833dbd783fbb). This experiment does not alter that commit or Cosmic.

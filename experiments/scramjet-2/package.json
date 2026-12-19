@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "test:local": "node test/local-e2e.mjs"
+    "test:local": "node test/local-e2e.mjs",
+    "test:gate": "node test/gate-storage.mjs"
   },
   "dependencies": {
     "@mercuryworkshop/epoxy-transport": "3.0.2",

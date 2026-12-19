@@ -32,7 +32,7 @@ try {
     },scenario.initial);
     await page.goto(cdn + path + 'index.svg');
     if (scenario.signedIn && scenario.entry !== false) {
-      await page.waitForFunction(() => window.__testEngineLoaded === true, { timeout: 10000 });
+      await page.waitForFunction(() => window.__testEngineLoaded === true, null, { timeout: 10000 });
       const options=await page.evaluate(async()=>{
         const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('dub-opt');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
         const value=await new Promise((resolve,reject)=>{const tx=db.transaction('kv');const q=tx.objectStore('kv').get('options');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});db.close();return value;

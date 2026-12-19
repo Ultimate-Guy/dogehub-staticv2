@@ -17,16 +17,19 @@ function setup({ timeoutImmediately = false } = {}) {
   return { Port, send, tick };
 }
 const fetchMessage = {type:'fetch', fetch:{remote:'https://example.invalid/', method:'GET', body:null, headers:{}}};
-const registration = {type:'set', client:{function:'return [class { ready = true; async request() { return { body: new ArrayBuffer(0), headers: {}, status: 200, statusText: "OK" }; } }, "fixture"];', args:[]}};
+const socketMessage = {type:'websocket', websocket:{url:'wss://example.invalid/',protocols:[],requestHeaders:{},channel:null}};
+const registration = {type:'set', client:{function:'return [class { ready = true; async request() { return { body: new ArrayBuffer(0), headers: {}, status: 200, statusText: "OK" }; } connect() { return [()=>{},()=>{}]; } }, "fixture"];', args:[]}};
 {
-  const { send, tick } = setup();
+  const { Port, send, tick } = setup();
   const early = send(fetchMessage);
+  const socket = send({...socketMessage, websocket:{...socketMessage.websocket, channel:new Port()}});
   await tick(); assert.equal(early.messages.length, 0, 'early fetch waits for registration');
   const result = send(registration);
   await tick();
   assert.equal(result.messages[0]?.type, 'set');
   assert.equal(early.messages[0]?.type, 'fetch');
   assert.equal(early.messages[0]?.fetch.status, 200);
+  assert.equal(socket.messages[0]?.type, 'websocket', 'early sockets also wait for transport');
   const later = send(fetchMessage); await tick();
   assert.equal(later.messages[0]?.type, 'fetch', 'later fetch uses registered transport');
 }
