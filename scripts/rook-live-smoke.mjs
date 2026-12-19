@@ -61,6 +61,10 @@ if (patchedTransport) {
   const actual=Buffer.from(await response.arrayBuffer());
   const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
   assert.equal(hash(actual),hash(patchedTransport),'CDN module must match the candidate bytes');
+  const workerBytes=await readFile(process.env.DOGEHUB_WORKER_TEST_FILE);
+  const workerResponse=await fetch(pinnedBase+'y/a.js');
+  assert.equal(workerResponse.status,200,'candidate worker must be publicly available');
+  assert.equal(hash(Buffer.from(await workerResponse.arrayBuffer())),hash(workerBytes),'CDN worker must match the candidate bytes');
 }
 let rendered=false, attemptedProxyFrame=false, serviceWorkers=0;
 let probeError;
@@ -177,6 +181,7 @@ try {
   const {constants,events}=JSON.parse(await readFile(log,'utf8'));
   const types=constants.logEventTypes;
   const moduleRequests=events.filter(event=>event.type===types.URL_REQUEST_START_JOB && event.params?.url===pinnedBase+'x/a.mjs').length;
+  const workerRequests=events.filter(event=>event.type===types.URL_REQUEST_START_JOB && event.params?.url===pinnedBase+'y/a.js').length;
   const socketIds=new Set(events.filter(event=>event.type===types.URL_REQUEST_START_JOB && event.params?.url===rook).map(event=>event.source.id));
   const transport=events.filter(event=>socketIds.has(event.source.id));
   const upgrades=transport.filter(event=>event.type===types.HTTP_TRANSACTION_READ_RESPONSE_HEADERS && event.params?.headers?.some(line=>/^HTTP\/\S+ 101\b/.test(line))).length;
@@ -184,8 +189,8 @@ try {
     .flatMap(event=>(event.params?.headers??[]).filter(line=>/^HTTP\/\S+ \d{3}\b/.test(line)).map(line=>line.split(' ')[1]));
   const count=type=>transport.filter(event=>event.type===type && [1,2].includes(event.params?.opcode) && event.params.payload_length>0).length;
   const sent=count(types.WEBSOCKET_SENT_FRAME_HEADER), received=count(types.WEBSOCKET_RECV_FRAME_HEADER);
-  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; candidate module requests=${moduleRequests}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
-  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount || (patchedTransport && !moduleRequests)) {
+  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; candidate module requests=${moduleRequests}, worker requests=${workerRequests}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
+  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount || (patchedTransport && (!moduleRequests || !workerRequests))) {
     console.error(`::error title=Rook browser smoke::Failed to ${stage}. ${evidence}.`);
     throw probeError ?? new Error(failureCount ? 'A navigation returned a server error.' : 'The real Rook navigation was not verified.');
   }

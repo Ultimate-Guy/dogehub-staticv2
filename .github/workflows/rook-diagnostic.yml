@@ -2,7 +2,7 @@ name: Rook candidate browser diagnostic
 on:
   push:
     branches: ['arena/9d87128b-dogehub-staticv2']
-    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'tests/libcurl-init.test.mjs']
+    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,13 +36,16 @@ jobs:
         run: npm install --no-save playwright-core@1.55.0
       - name: Test runtime initialization ordering
         working-directory: dogehub
-        run: node tests/libcurl-init.test.mjs
+        run: |
+          node tests/libcurl-init.test.mjs
+          node tests/transport-registration.test.mjs
       - name: Run direct and Rook page checks
         working-directory: cosmic
         env:
           CHROME_PATH: /usr/bin/google-chrome
           COSMIC_ROOK_PROBE: ${{ matrix.probe }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
+          DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
           DOGEHUB_TEST_COMMIT: ${{ github.sha }}
         run: |
           node --input-type=module -e '
