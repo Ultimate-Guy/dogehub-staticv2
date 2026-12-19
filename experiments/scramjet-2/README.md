@@ -22,3 +22,5 @@ Use a dedicated local origin and browser profile: the experiment registers a ser
 - Stable `@mercuryworkshop/scramjet` was 2.1.0 when checked; 3.0.0-alpha.1 was also tagged alpha. This spike intentionally avoids alpha releases.
 
 The pre-PR #27 rollback commit is [86a8d8fb2872460e0cc9f6d89c31833dbd783fbb](https://github.com/Ultimate-Guy/dogehub-staticv2/commit/86a8d8fb2872460e0cc9f6d89c31833dbd783fbb). This experiment does not alter that commit or Cosmic.
+
+The separate `npm run test:legacy` exercises the existing 1.1.0 route with a local-only Wisp and origin. It uses an in-memory test-only sign-in bypass, not the live sign-in flow. `npm run test:gate` checks the gate separately with fixture messages and a stub engine. Set `CHROME_PATH` to a Chromium executable for both.
