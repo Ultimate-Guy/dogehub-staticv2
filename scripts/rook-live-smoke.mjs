@@ -78,7 +78,14 @@ try {
         failureCount++;
         responseInspection.push(response.text().then(body => {
         const patterns = [/failed to fetch/i, /networkerror/i, /typeerror/i, /websocket/i, /connection refused/i, /timed? ?out/i, /unexpected end/i, /connection reset/i, /ssl/i, /certificate/i, /abort/i, /closed/i, /stream/i, /transport/i, /status code/i];
-        const trace = body.match(/errorTrace\.value\s*=\s*("(?:\\.|[^"\\])*")/);
+        // The error page embeds its script as a percent-encoded data URI.
+        const encodedScript = /data:application\/javascript,([^"']+)/.exec(body)?.[1];
+        let diagnosticSource = body;
+        if (encodedScript) {
+          try { diagnosticSource = decodeURIComponent(encodedScript); }
+          catch { failureSignals.add('data-script-unparseable'); }
+        }
+        const trace = diagnosticSource.match(/errorTrace\.value\s*=\s*("(?:\\.|[^"\\])*")/);
         if (trace) {
           try {
             const error = JSON.parse(trace[1]);
@@ -89,8 +96,8 @@ try {
           } catch { failureSignals.add('trace-unparseable'); }
         } else if (/Error processing your request/.test(body)) failureSignals.add('engine-error-page');
         else failureSignals.add(`body-kind:${body.includes('<html') ? 'html' : body.trim() ? 'non-html' : 'empty'}`);
-        for (const pattern of patterns) if (pattern.test(body)) failureSignals.add(pattern.source);
-        if (!patterns.some(pattern => pattern.test(body))) failureSignals.add('no-known-error-signature');
+        for (const pattern of patterns) if (pattern.test(diagnosticSource)) failureSignals.add(pattern.source);
+        if (!patterns.some(pattern => pattern.test(diagnosticSource))) failureSignals.add('no-known-error-signature');
       }).catch(() => failureSignals.add('body-unavailable')));
       }
     }
