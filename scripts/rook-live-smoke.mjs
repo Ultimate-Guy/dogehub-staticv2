@@ -7,9 +7,12 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
+import {createHash} from 'node:crypto';
 
 const origin='https://cosmic-predeploy.example';
-const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+const revision=process.env.DOGEHUB_TEST_COMMIT || 'ecf14fac8401b4ee5256481f428bac2cf0ac1789';
+assert.match(revision,/^[a-f0-9]{40}$/);
+const cdn=`https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@${revision}/index.svg`;
 const pages='https://ultimate-guy.github.io/dogehub-staticv2/';
 const rook='wss://rook.hciledcloud.com/sync/';
 const probes={
@@ -51,17 +54,19 @@ function responseCategory(raw) {
   } catch { return 'unrecognized'; }
 }
 const patchPath=process.env.DOGEHUB_TRANSPORT_TEST_FILE;
-const patchedTransport=patchPath ? await readFile(patchPath,'utf8') : null;
-let patchedModuleRequests=0;
+const patchedTransport=patchPath ? await readFile(patchPath) : null;
+if (patchedTransport) {
+  const response=await fetch(pinnedBase+'x/a.mjs');
+  assert.equal(response.status,200,'candidate module must be publicly available');
+  const actual=Buffer.from(await response.arrayBuffer());
+  const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  assert.equal(hash(actual),hash(patchedTransport),'CDN module must match the candidate bytes');
+}
 let rendered=false, attemptedProxyFrame=false, serviceWorkers=0;
 let probeError;
 const pageSignals=new Set();
 try {
   const context=await browser.newContext({serviceWorkers:'allow'});
-  if (patchedTransport) await context.route(pinnedBase+'x/a.mjs', route => {
-    patchedModuleRequests++;
-    return route.fulfill({status:200,contentType:'text/javascript',body:patchedTransport});
-  });
   await context.route(wrapper,route=>route.fulfill({status:200,headers:Object.fromEntries(response.headers),body:html}));
   await context.route(pages,route=>route.fulfill({contentType:'text/html',body:`<!doctype html><script>
     addEventListener('message',event=>{
@@ -171,6 +176,7 @@ try {
   // events do not always include those connections. Never publish the log.
   const {constants,events}=JSON.parse(await readFile(log,'utf8'));
   const types=constants.logEventTypes;
+  const moduleRequests=events.filter(event=>event.type===types.URL_REQUEST_START_JOB && event.params?.url===pinnedBase+'x/a.mjs').length;
   const socketIds=new Set(events.filter(event=>event.type===types.URL_REQUEST_START_JOB && event.params?.url===rook).map(event=>event.source.id));
   const transport=events.filter(event=>socketIds.has(event.source.id));
   const upgrades=transport.filter(event=>event.type===types.HTTP_TRANSACTION_READ_RESPONSE_HEADERS && event.params?.headers?.some(line=>/^HTTP\/\S+ 101\b/.test(line))).length;
@@ -178,8 +184,8 @@ try {
     .flatMap(event=>(event.params?.headers??[]).filter(line=>/^HTTP\/\S+ \d{3}\b/.test(line)).map(line=>line.split(' ')[1]));
   const count=type=>transport.filter(event=>event.type===type && [1,2].includes(event.params?.opcode) && event.params.payload_length>0).length;
   const sent=count(types.WEBSOCKET_SENT_FRAME_HEADER), received=count(types.WEBSOCKET_RECV_FRAME_HEADER);
-  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; patched module requests=${patchedModuleRequests}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
-  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount || (patchedTransport && !patchedModuleRequests)) {
+  const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; candidate module requests=${moduleRequests}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
+  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount || (patchedTransport && !moduleRequests)) {
     console.error(`::error title=Rook browser smoke::Failed to ${stage}. ${evidence}.`);
     throw probeError ?? new Error(failureCount ? 'A navigation returned a server error.' : 'The real Rook navigation was not verified.');
   }

@@ -43,6 +43,16 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           COSMIC_ROOK_PROBE: ${{ matrix.probe }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
+          DOGEHUB_TEST_COMMIT: ${{ github.sha }}
         run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            for (const file of ["worker.js", "apps/apps.json"]) {
+              const text=fs.readFileSync(file,"utf8");
+              const old="ecf14fac8401b4ee5256481f428bac2cf0ac1789";
+              if(!text.includes(old)) throw new Error(`Expected candidate pin missing: ${file}`);
+              fs.writeFileSync(file,text.replaceAll(old,process.env.DOGEHUB_TEST_COMMIT));
+            }
+          '
           cp ../dogehub/scripts/rook-live-smoke.mjs scripts/rook-live-smoke.mjs
           node scripts/rook-live-smoke.mjs
