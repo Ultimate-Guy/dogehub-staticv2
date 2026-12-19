@@ -91,6 +91,11 @@ try {
             const error = JSON.parse(trace[1]);
             const errorType = /\b(?:TypeError|RangeError|SyntaxError|ReferenceError|Error|DOMException)\b/.exec(error);
             failureSignals.add(errorType ? `trace-type:${errorType[0]}` : 'trace-present');
+            // Test uses fresh fixture-only profiles and public destinations; strip
+            // URLs and long tokens before reporting the first error line.
+            const line = String(error).split('\n')[0].replace(/(?:https?|wss?):\/\/[^\s"']+/gi, '[url]')
+              .replace(/[a-z0-9_-]{20,}/gi, '[redacted]').replace(/[^a-z0-9 :.,_\-\[\]()]/gi, '?').slice(0, 160);
+            failureSignals.add(`trace-message:${line}`);
             const status = /(?:status(?: code)?|HTTP)\D{0,10}(\d{3})/i.exec(error);
             if (status) failureSignals.add(`trace-http-status:${status[1]}`);
           } catch { failureSignals.add('trace-unparseable'); }
