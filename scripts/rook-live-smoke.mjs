@@ -35,6 +35,7 @@ const proxyRoute=url=>url.startsWith(pinnedBase) && /^(?:q\/r\/|k\/)/.test(url.s
 const proxyResponses=new Set();
 const failureSignals=new Set();
 const responseInspection=[];
+let failureCount=0;
 // Report only destination host categories, not arbitrary proxied URLs or bodies.
 function responseCategory(raw) {
   try {
@@ -73,11 +74,25 @@ try {
   page.on('response',response=>{
     if(proxyRoute(response.url()) && response.request().isNavigationRequest()) {
       proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'}, stage=${stage}, destination=${responseCategory(response.url())})`);
-      if(response.status() >= 500) responseInspection.push(response.text().then(body => {
-        const patterns = [/failed to fetch/i, /networkerror/i, /typeerror/i, /websocket/i, /connection refused/i, /timed? ?out/i, /unexpected end/i, /connection reset/i, /ssl/i, /certificate/i];
+      if(response.status() >= 500) {
+        failureCount++;
+        responseInspection.push(response.text().then(body => {
+        const patterns = [/failed to fetch/i, /networkerror/i, /typeerror/i, /websocket/i, /connection refused/i, /timed? ?out/i, /unexpected end/i, /connection reset/i, /ssl/i, /certificate/i, /abort/i, /closed/i, /stream/i, /transport/i, /status code/i];
+        const trace = body.match(/errorTrace\.value\s*=\s*("(?:\\.|[^"\\])*")/);
+        if (trace) {
+          try {
+            const error = JSON.parse(trace[1]);
+            const errorType = /\b(?:TypeError|RangeError|SyntaxError|ReferenceError|Error|DOMException)\b/.exec(error);
+            failureSignals.add(errorType ? `trace-type:${errorType[0]}` : 'trace-present');
+            const status = /(?:status(?: code)?|HTTP)\D{0,10}(\d{3})/i.exec(error);
+            if (status) failureSignals.add(`trace-http-status:${status[1]}`);
+          } catch { failureSignals.add('trace-unparseable'); }
+        } else if (/Error processing your request/.test(body)) failureSignals.add('engine-error-page');
+        else failureSignals.add(`body-kind:${body.includes('<html') ? 'html' : body.trim() ? 'non-html' : 'empty'}`);
         for (const pattern of patterns) if (pattern.test(body)) failureSignals.add(pattern.source);
         if (!patterns.some(pattern => pattern.test(body))) failureSignals.add('no-known-error-signature');
       }).catch(() => failureSignals.add('body-unavailable')));
+      }
     }
   });
   await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:20000});
@@ -145,9 +160,9 @@ try {
   const count=type=>transport.filter(event=>event.type===type && [1,2].includes(event.params?.opcode) && event.params.payload_length>0).length;
   const sent=count(types.WEBSOCKET_SENT_FRAME_HEADER), received=count(types.WEBSOCKET_RECV_FRAME_HEADER);
   const evidence=`target=${probe.url}; page signals=${[...pageSignals].join(', ')||'none'}; rendered=${rendered}; proxy frame=${attemptedProxyFrame}; proxy responses=${[...proxyResponses].join(', ')||'none'}; error signatures=${[...failureSignals].join(', ')||'none'}; service workers=${serviceWorkers}; Rook socket attempts=${socketIds.size}, status=${transportStatus.join(', ')||'none'}, upgrades=${upgrades}, data sent=${sent}, received=${received}`;
-  if(probeError || !rendered || !socketIds.size || !sent || !received) {
+  if(probeError || !rendered || !socketIds.size || !sent || !received || failureCount) {
     console.error(`::error title=Rook browser smoke::Failed to ${stage}. ${evidence}.`);
-    throw probeError ?? new Error('The real Rook navigation was not verified.');
+    throw probeError ?? new Error(failureCount ? 'A navigation returned a server error.' : 'The real Rook navigation was not verified.');
   }
   console.log(`::notice title=Rook browser smoke::Expected public page content rendered in the pinned proxy frame, with real Rook WebSocket data in both directions. Only the sign-in reply and candidate Cosmic wrapper were fixtures. ${evidence}.`);
 } finally {
