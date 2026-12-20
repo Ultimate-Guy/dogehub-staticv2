@@ -2,7 +2,7 @@ name: Rook candidate browser diagnostic
 on:
   push:
     branches: ['arena/9d87128b-dogehub-staticv2']
-    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**']
+    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,6 +79,27 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
+          node ../../workers/private-frame/worker.test.mjs
           npm run test:gate
           npm run test:local
           npm run test:legacy
+
+  experimental-rook:
+    name: Experimental 2.1.0 real Rook smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated test dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Check experimental engine against real Rook
+        working-directory: experiments/scramjet-2
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node test/rook-live.mjs
