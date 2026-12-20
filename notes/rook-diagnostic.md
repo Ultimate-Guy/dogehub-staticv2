@@ -31,3 +31,7 @@ Local fixture-based gate tests passed for signed-out, signed-in-without-Entry, f
 ## Local existing-engine route check
 
 `npm run test:legacy` in `experiments/scramjet-2` starts a loopback-only fixture origin and Wisp server restricted to that origin. It loads an in-memory test copy of the existing launcher with a fixture-only sign-in bypass, selects its existing 1.1.0 route through its real controller, and verifies local HTML and JavaScript render inside the `/k/` frame. A separate fresh profile with a closed Wisp port must not render the marker or reach the origin. This passed locally. It does not test real Rook, real Cosmic sign-in, the launcher's engine-selection UI, or scram--jet 2.1.0.
+
+## Isolated 2.1.0 real-Rook test
+
+A [Chromium smoke test](https://github.com/Ultimate-Guy/dogehub-staticv2/actions/runs/50644322374/job/156271358561) rendered a public page through the 2.1.0 reference controller and the real Rook endpoint, with bidirectional WebSocket traffic. This ran in the isolated experiment on a separate local origin: it did not exercise Cosmic sign-in, the production engine-selection UI, saved preferences, or the older engine's controller API. The existing launcher still uses the 1.1.0 API and cannot be upgraded just by substituting the 2.1.0 bundle. Integration needs a compatibility layer or engine rewrite, correct service-worker scope/assets, and tests for gate behavior, settings, both routes, rollback, and real sign-in before production deployment.

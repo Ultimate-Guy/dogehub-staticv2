@@ -6,4 +6,4 @@
 
 For a nested frame, every ancestor must satisfy the framed document's `frame-ancestors` policy. The CDN launcher, its sign-in status frames, and the outer Cosmic application may already have their own allowlists or CSP. Adding this Worker as an extra ancestor can therefore break sign-in or embedding until those policies and the launcher's exact return-target rules are reviewed and updated. This template does not change Cosmic or the CDN, and has not been verified with a real account or deployed. Do not loosen existing authorization or allowlists as a shortcut.
 
-Run `node workers/private-frame/worker.test.mjs` from the repo root. All values used in the tests are synthetic.
+Run `node workers/private-frame/worker.test.mjs` from the repo root for validation, and run `CHROME_PATH=/path/to/chromium node workers/private-frame/browser.test.mjs` after installing the experiment dependencies to check browser frame policy. All values used in the tests are synthetic.

@@ -80,6 +80,7 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           node ../../workers/private-frame/worker.test.mjs
+          node ../../workers/private-frame/browser.test.mjs
           npm run test:gate
           npm run test:local
           npm run test:legacy
