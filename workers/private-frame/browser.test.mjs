@@ -15,7 +15,7 @@ try {
       const response=await worker.fetch(new Request(url),env);
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     }
-    if(url==='https://content.test/page') return route.fulfill({contentType:'text/html',body:'<h1>CONTENT_FIXTURE_OK</h1>'});
+    if(new URL(url).origin==='https://content.test' && new URL(url).pathname==='/page') return route.fulfill({contentType:'text/html',body:'<h1>CONTENT_FIXTURE_OK</h1>'});
     return route.abort();
   });
   const allowed=await context.newPage();

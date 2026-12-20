@@ -26,15 +26,21 @@ export default {
     }
     const config = loadConfig(env);
     if (!config) return new Response('Frame configuration unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    // The CDN gate verifies this hint against its actual parent referrer.
+    // Cosmic's login must also independently allowlist this exact return URL.
+    const target = new URL(config.target);
+    target.searchParams.set('cosmic_wrapper_return', new URL('/', request.url).href);
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070d16}iframe{display:block;width:100%;height:100%;border:0}</style></head>
-<body><iframe title="App" src="${escapeAttribute(config.target)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation"></iframe></body></html>`;
+<body><iframe title="App" src="${escapeAttribute(target.href)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation"></iframe></body></html>`;
     return new Response(request.method === 'HEAD' ? null : html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        // Pass only this wrapper's origin to the cross-origin launcher.
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; frame-src ${config.targetOrigin}; frame-ancestors ${config.parentOrigin}; base-uri 'none'; form-action 'none'`
       }
     });

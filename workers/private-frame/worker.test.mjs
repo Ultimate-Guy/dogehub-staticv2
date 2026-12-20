@@ -9,7 +9,9 @@ assert.ok(csp.includes('frame-ancestors https://parent.test;'));
 assert.ok(csp.includes('frame-src https://cdn.test;'));
 assert.equal(result.headers.get('x-frame-options'),null);
 assert.equal(result.headers.get('cache-control'),'no-store');
-assert.match(await result.text(),/src="https:\/\/cdn\.test\/path\?a=1&amp;b=2"/);
+const html=await result.text();
+assert.match(html,/src="https:\/\/cdn\.test\/path\?a=1&amp;b=2&amp;cosmic_wrapper_return=https%3A%2F%2Fworker\.test%2F"/);
+assert.equal(result.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
 assert.equal((await worker.fetch(req('HEAD'),env)).status,200);
 assert.equal((await worker.fetch(req('POST'),env)).status,405);
 for (const invalid of [

@@ -81,6 +81,7 @@ jobs:
         run: |
           node ../../workers/private-frame/worker.test.mjs
           node ../../workers/private-frame/browser.test.mjs
+          node ../../workers/private-frame/return.test.mjs
           npm run test:gate
           npm run test:local
           npm run test:legacy

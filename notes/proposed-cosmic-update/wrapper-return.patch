@@ -1,0 +1,141 @@
+diff --git a/apps/cosmic-pr-xy/login.js b/apps/cosmic-pr-xy/login.js
+index f86bfc6..51b30db 100644
+--- a/apps/cosmic-pr-xy/login.js
++++ b/apps/cosmic-pr-xy/login.js
+@@ -39,6 +39,7 @@
+   // The cross-origin SVG sends its own URL. If its link came from this tab's
+   // launcher, resolve that handoff to the exact same-origin launcher instead.
+   let destination = returnValues.length ? null : fallback;
++  let wrapperCandidate = null;
+   if (returnValues.length === 1) {
+     try {
+       const candidate = new URL(returnValues[0]).href;
+@@ -55,6 +56,11 @@
+         }
+       } else {
+         destination = verifiedLauncher(candidate) || (allowedReturns.has(candidate) ? candidate : null);
++        if (!destination) {
++          const parsed = new URL(candidate);
++          if (parsed.protocol === 'https:' && !parsed.username && !parsed.password &&
++              parsed.pathname === '/' && !parsed.search && !parsed.hash) wrapperCandidate = parsed.href;
++        }
+       }
+     } catch (_) {} // Unverified URLs never navigate automatically.
+   }
+@@ -65,7 +71,16 @@
+     retry.textContent = 'Retry DogeHub launcher';
+     status.append(' ', retry);
+   }
+-  if (!destination) showReturnRetry();
++  // Unknown origins are never accepted from the URL alone. Only the one
++  // exact configured wrapper returned by this same-origin endpoint is valid.
++  if (!destination && wrapperCandidate) {
++    submit.disabled = true;
++    fetch('/api/cosmic-pr-xy/wrapper-return', {cache:'no-store', signal:AbortSignal.timeout(4000)})
++      .then(response => response.ok ? response.json() : null)
++      .then(config => { if (config?.url === wrapperCandidate) destination = wrapperCandidate; })
++      .catch(() => {})
++      .finally(() => { submit.disabled = false; if (!destination) showReturnRetry(); });
++  } else if (!destination) showReturnRetry();
+ 
+   function deviceId() {
+     const key = 'cosmicDeviceIdV1';
+diff --git a/scripts/test-cosmic-prxy-login-browser.mjs b/scripts/test-cosmic-prxy-login-browser.mjs
+index ea0dcac..7bdd513 100644
+--- a/scripts/test-cosmic-prxy-login-browser.mjs
++++ b/scripts/test-cosmic-prxy-login-browser.mjs
+@@ -21,6 +21,7 @@ const worker=(await import('data:text/javascript;base64,'+workerSource.toString(
+ const publicFiles=new Set([loginPath.slice(0,-5),'/apps/cosmic-pr-xy/login.js','/apps/cosmic-pr-xy/login.css']);
+ const calls=[];
+ const env={
++  COSMIC_WRAPPER_URL:'https://wrapper.test/',
+   ENTRY_ACCESS_CODE:'fixture-entry-code', COSMIC_ADMIN_PASSWORD:'fixture-entry-owner',
+   ASSETS:{async fetch(request){
+     const path=new URL(request.url).pathname;
+@@ -76,6 +77,7 @@ try {
+     if(entry) await page.context().addCookies([{url:origin,name:'study_session',value:entryCookie,httpOnly:true,secure:true,sameSite:'None'}]);
+     await page.route('**/*',async route=>{
+       const req=route.request(), url=new URL(req.url()), body=req.postData();
++      if(url.href==='https://wrapper.test/') return route.fulfill({contentType:'text/html',body:'wrapper fixture'});
+       if(url.origin!==origin){
+         if(body?.includes(password) || (await req.allHeaders()).authorization) nonCosmicCredentialRequests++;
+         if([allowed,pinned,prior,previous,current,rollback].includes(url.href)||url.href==='https://ultimate-guy.github.io/dogehub-staticv2/index.svg') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
+@@ -224,6 +226,17 @@ try {
+     await page.close();
+   }
+ 
++  const wrapped=await open({entry:true});
++  await wrapped.goto(origin+loginPath+'?return='+encodeURIComponent('https://wrapper.test/'));
++  await submit(wrapped,username,password);
++  await wrapped.waitForURL('https://wrapper.test/');
++  await wrapped.close();
++  const wrapperNoEntry=await open();
++  await wrapperNoEntry.goto(origin+loginPath+'?return='+encodeURIComponent('https://wrapper.test/'));
++  await submit(wrapperNoEntry,username,password);
++  await wrapperNoEntry.getByRole('link',{name:'Open Cosmic Entry'}).waitFor();
++  await wrapperNoEntry.close();
++
+   const exactLauncher=origin+'/apps/app.html?url='+allowed+'&name=Cosmic%20Pr-xy';
+   const pinnedLauncher=origin+'/apps/app.html?'+new URLSearchParams({url:current,name:'Cosmic Pr-xy'});
+   const rollbackLauncher=origin+'/apps/app.html?'+new URLSearchParams({url:rollback,name:'Cosmic Pr-xy'});
+diff --git a/scripts/test-cosmic-wrapper-return.mjs b/scripts/test-cosmic-wrapper-return.mjs
+new file mode 100644
+index 0000000..98eaa32
+--- /dev/null
++++ b/scripts/test-cosmic-wrapper-return.mjs
+@@ -0,0 +1,14 @@
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++const source=await readFile('worker.js');
++const worker=(await import('data:text/javascript;base64,'+source.toString('base64'))).default;
++const origin='https://cosmic.test';
++for (const [setting,want] of [['https://wrapper.test/','https://wrapper.test/'],['https://wrapper.test/path',null],['https://user:pass@wrapper.test/',null],['https://wrapper.test/?next=x',null],['http://wrapper.test/',null]]) {
++  const env={COSMIC_WRAPPER_URL:setting};
++  const response=await worker.fetch(new Request(origin+'/api/cosmic-pr-xy/wrapper-return'),env);
++  assert.equal((await response.json()).url,want);
++  const status=await worker.fetch(new Request(origin+'/apps/cosmic-pr-xy/session-check.html'),env);
++  assert.equal(status.status,200);
++  assert.equal(status.headers.get('content-security-policy').includes('https://wrapper.test'),!!want);
++}
++console.log('Wrapper return and status CSP validation passed.');
+diff --git a/worker.js b/worker.js
+index c169072..e5c66ba 100644
+--- a/worker.js
++++ b/worker.js
+@@ -11020,6 +11020,17 @@ const COSMIC_PRXY_STATUS_COOKIE='__Secure-cosmic_prxy_status';
+ const COSMIC_PRXY_STATUS_AGE=30*24*60*60;
+ const COSMIC_PRXY_STATUS_ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+ 
++// Exact wrapper allowed for login return and nested status framing. This is
++// configuration, not a browser secret: origins are visible in headers/URLs.
++function cosmicPrxyWrapperUrl(env) {
++  try {
++    if (typeof env.COSMIC_WRAPPER_URL !== 'string') return null;
++    const url = new URL(env.COSMIC_WRAPPER_URL.trim());
++    if (url.protocol !== 'https:' || url.username || url.password ||
++        url.pathname !== '/' || url.search || url.hash) return null;
++    return url.href;
++  } catch (_) { return null; }
++}
+ function cosmicDogeHubPages() {
+   return [{origin:'https://ultimate-guy.github.io',repo:'dogehub-staticv2'}];
+ }
+@@ -11135,7 +11146,8 @@ async function handleCosmicPrxyStatusPage(request,env) {
+   const parents=[...new Set(cosmicDogeHubPages().map(page=>page.origin))];
+   // CSP checks every ancestor, including the outer CDN page. It doesn't grant
+   // jsDelivr permission to query the frame; only a configured Pages parent can.
+-  const ancestors=parents.length?[...parents,COSMIC_PRXY_CDN_ANCESTOR,COSMIC_PRXY_APP_ANCESTOR].join(' '):"'none'";
++  const wrapper=cosmicPrxyWrapperUrl(env);
++  const ancestors=parents.length?[...parents,COSMIC_PRXY_CDN_ANCESTOR,COSMIC_PRXY_APP_ANCESTOR,...(wrapper?[new URL(wrapper).origin]:[])].join(' '):"'none'";
+   headers['Content-Security-Policy']=`default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`;
+   if (request.method==='HEAD') return new Response(null,{headers});
+   const [signedIn,entry]=await Promise.all([hasCosmicPrxyStatusSession(request,env),hasValidEntrySession(request,env)]);
+@@ -11245,6 +11257,8 @@ export default {
+     if (url.pathname===COSMIC_PRXY_CHECK_PATH) return handleCosmicPrxyStatusPage(request,env);
+     if (url.pathname==='/api/cosmic-pr-xy/return-config') return request.method==='GET'
+       ? cosmicPrxySessionReply({copies:[COSMIC_DOGEHUB_COPY],pages:cosmicDogeHubPages()}) : cosmicPrxySessionReply({error:'method-not-allowed'},405);
++    if (url.pathname==='/api/cosmic-pr-xy/wrapper-return') return request.method==='GET'
++      ? cosmicPrxySessionReply({url:cosmicPrxyWrapperUrl(env)}) : cosmicPrxySessionReply({error:'method-not-allowed'},405);
+     if (url.pathname==='/api/cosmic-pr-xy/session-config') return handleCosmicPrxySessionConfig(request,env);
+     if (url.pathname==='/api/cosmic-pr-xy/session') return handleCosmicPrxySession(request,env,url);
+     if (url.pathname==='/api/music/download-config') return handleMusicDownloadConfig(request,env);
