@@ -54,12 +54,27 @@
     return 'https://' + m[1].toLowerCase() + '.github.io/' + m[2] + '/';
   }
 
-  // Send the user to Cosmic's login and back to this exact file afterwards.
+  // The optional wrapper hint only selects a return destination; Cosmic's
+  // login must still independently allowlist it. A referrer match prevents a
+  // top-level or unrelated page from silently changing the return target.
   const here = new URL(location.href);
+  const hints = here.searchParams.getAll('cosmic_wrapper_return');
   here.search = '';
   here.hash = '';
+  let returnTo = here.href;
+  if (hints.length === 1 && window.parent !== window) {
+    try {
+      const candidate = new URL(hints[0]);
+      const referrer = new URL(document.referrer);
+      if (candidate.protocol === 'https:' && !candidate.username && !candidate.password &&
+          candidate.pathname === '/' && !candidate.search && !candidate.hash &&
+          referrer.origin === candidate.origin && candidate.origin !== location.origin) {
+        returnTo = candidate.href;
+      }
+    } catch (_) { /* Missing or invalid hints keep the original return. */ }
+  }
   const loginUrl = new URL(LOGIN_PATH, COSMIC);
-  loginUrl.searchParams.set('return', here.href);
+  loginUrl.searchParams.set('return', returnTo);
   button.href = loginUrl.href;
   button.target = '_top';
   button.rel = 'noopener';

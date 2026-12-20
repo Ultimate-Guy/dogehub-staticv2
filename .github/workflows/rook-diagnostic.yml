@@ -1,0 +1,107 @@
+name: Rook candidate browser diagnostic
+on:
+  push:
+    branches: ['arena/9d87128b-dogehub-staticv2']
+    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Candidate Rook browser check (${{ matrix.probe }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [example, iana]
+    steps:
+      - name: Check out this diagnostic
+        uses: actions/checkout@v4
+        with:
+          path: dogehub
+          persist-credentials: false
+      - name: Check out the reviewed Cosmic candidate
+        uses: actions/checkout@v4
+        with:
+          repository: Ultimate-Guy/cosmic
+          ref: 2aad421ad357bcd120a19b4b57721a729439e4fc
+          path: cosmic
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependency
+        working-directory: cosmic
+        run: npm install --no-save playwright-core@1.55.0
+      - name: Test runtime initialization ordering
+        working-directory: dogehub
+        run: |
+          node tests/libcurl-init.test.mjs
+          node tests/transport-registration.test.mjs
+      - name: Run direct and Rook page checks
+        working-directory: cosmic
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          COSMIC_ROOK_PROBE: ${{ matrix.probe }}
+          DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
+          DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
+          DOGEHUB_TEST_COMMIT: ${{ github.sha }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            for (const file of ["worker.js", "apps/apps.json"]) {
+              const text=fs.readFileSync(file,"utf8");
+              const old="ecf14fac8401b4ee5256481f428bac2cf0ac1789";
+              if(!text.includes(old)) throw new Error(`Expected candidate pin missing: ${file}`);
+              fs.writeFileSync(file,text.replaceAll(old,process.env.DOGEHUB_TEST_COMMIT));
+            }
+          '
+          cp ../dogehub/scripts/rook-live-smoke.mjs scripts/rook-live-smoke.mjs
+          node scripts/rook-live-smoke.mjs
+
+  local-browser:
+    name: Local engine routes and gate checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated test dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Test local routes and sign-in fixture
+        working-directory: experiments/scramjet-2
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node ../../workers/private-frame/worker.test.mjs
+          node ../../workers/private-frame/browser.test.mjs
+          node ../../workers/private-frame/return.test.mjs
+          npm run test:gate
+          npm run test:local
+          npm run test:legacy
+
+  experimental-rook:
+    name: Experimental 2.1.0 real Rook smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated test dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Check experimental engine against real Rook
+        working-directory: experiments/scramjet-2
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node test/rook-live.mjs

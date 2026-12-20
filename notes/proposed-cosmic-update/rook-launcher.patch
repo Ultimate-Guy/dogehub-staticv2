@@ -1,0 +1,216 @@
+diff --git a/apps/apps.json b/apps/apps.json
+index 26fedfe..7336c63 100644
+--- a/apps/apps.json
++++ b/apps/apps.json
+@@ -2,7 +2,7 @@
+   {
+     "name": "Cosmic Pr-xy",
+     "description": "DogeHub Pr-xy. Sign in on Cosmic, not in the embedded page.",
+-    "path": "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg",
++    "path": "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg",
+     "entry": "",
+     "icon": "fas fa-globe",
+     "category": "Pr-xy",
+diff --git a/apps/cosmic-pr-xy/login.js b/apps/cosmic-pr-xy/login.js
+index 344dbef..f8f9bc0 100644
+--- a/apps/cosmic-pr-xy/login.js
++++ b/apps/cosmic-pr-xy/login.js
+@@ -11,9 +11,10 @@
+   // change an approved destination. Keep the public return-config in sync.
+   const dogeHub = 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2';
+   const pages = 'https://ultimate-guy.github.io/dogehub-staticv2/';
+-  const pinnedCdn = `${dogeHub}@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg`;
++  const pinnedCdn = `${dogeHub}@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg`;
+   const allowedCdnReturns = new Set([
+     pinnedCdn,
++    `${dogeHub}@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg`,
+     `${dogeHub}@c1709d73b3d13e352e222bac4e98dc0486dad839/index.svg`,
+     `${dogeHub}@0b0da010966226a94147d6fcb54f6577d7a4c0eb/index.svg`,
+     `${dogeHub}@main/index.svg`,
+diff --git a/scripts/check-cosmic-prxy-search-live.mjs b/scripts/check-cosmic-prxy-search-live.mjs
+index 2ed2ed7..2357196 100644
+--- a/scripts/check-cosmic-prxy-search-live.mjs
++++ b/scripts/check-cosmic-prxy-search-live.mjs
+@@ -80,7 +80,7 @@ function check() {
+   if(process.env.COSMIC_VERIFY_PRXY_HANDOFF==='1'){
+     const registry=JSON.parse(readSignedPage('/apps/apps.json',cookie).body);
+     const prxy=registry.filter(app=>app.name==='Cosmic Pr-xy');
+-    const launcher='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++    const launcher='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+     if(prxy.length!==1||prxy[0].path!==launcher||registry.some(app=>String(app.path).includes('cosmicpr0xy.p-5778.workers.dev')))throw new Error('Unexpected production Pr-xy launcher.');
+     for (const path of [launcher,'https://cosmicpr0xy.p-5778.workers.dev/']) {
+       const launcherPath='/apps/app.html?url='+encodeURIComponent(path)+'&name=Cosmic+Pr-xy';
+diff --git a/scripts/check-cosmic-routing-live.mjs b/scripts/check-cosmic-routing-live.mjs
+index 08e45e3..709dd2d 100644
+--- a/scripts/check-cosmic-routing-live.mjs
++++ b/scripts/check-cosmic-routing-live.mjs
+@@ -3,7 +3,7 @@
+ import {appendFileSync} from 'node:fs';
+ const cosmic='https://cosmicv2.v75ultimate.workers.dev';
+ const legacy='https://cosmicpr0xy.p-5778.workers.dev';
+-const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+ const pages='https://ultimate-guy.github.io/dogehub-staticv2/';
+ const duck='https://duckduckgo.com/?q=cosmic-browser-test';
+ const launcher=target=>cosmic+'/apps/app.html?url='+encodeURIComponent(target)+'&name=Cosmic+Pr-xy';
+diff --git a/scripts/test-cosmic-asset-routing.mjs b/scripts/test-cosmic-asset-routing.mjs
+index fbab5ff..14ed802 100644
+--- a/scripts/test-cosmic-asset-routing.mjs
++++ b/scripts/test-cosmic-asset-routing.mjs
+@@ -57,7 +57,7 @@ try{
+   assert.equal(r.status,200);assert.equal(r.headers.get('access-control-allow-origin'),null);
+   assert.match(r.headers.get('content-security-policy'),/; frame-ancestors https:\/\/ultimate-guy\.github\.io https:\/\/cdn\.jsdelivr\.net https:\/\/cosmicv2\.v75ultimate\.workers\.dev$/);
+   assert.match(await r.text(),/signedIn:false, entry:false/);
+-  const fixedDogeHub='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++  const fixedDogeHub='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+   const pinnedLaunch='/apps/app.html?'+new URLSearchParams({url:fixedDogeHub,name:'Cosmic Pr-xy'});
+   r=await get(pinnedLaunch);assert.equal(r.status,200);
+   const pinnedHtml=await r.text();
+@@ -73,8 +73,8 @@ try{
+   const expectedControl=[standardButton.replace('>← Games<','>← g-mes<'),buttonStyle,buttonScript];
+   assert.deepEqual(gamesControl(pinnedHtml),expectedControl,'only the visible label differs from ordinary Apps');
+   assert.doesNotMatch(pinnedHtml,/<nav|Page fallback/);
+-  for (const pin of ['c1709d73b3d13e352e222bac4e98dc0486dad839','0b0da010966226a94147d6fcb54f6577d7a4c0eb']) {
+-    const previousDogeHub=fixedDogeHub.replace('86a8d8fb2872460e0cc9f6d89c31833dbd783fbb',pin);
++  for (const pin of ['86a8d8fb2872460e0cc9f6d89c31833dbd783fbb','c1709d73b3d13e352e222bac4e98dc0486dad839','0b0da010966226a94147d6fcb54f6577d7a4c0eb']) {
++    const previousDogeHub=fixedDogeHub.replace('ecf14fac8401b4ee5256481f428bac2cf0ac1789',pin);
+     r=await get('/apps/app.html?'+new URLSearchParams({url:previousDogeHub,name:'Cosmic Pr-xy'}));
+     assert.equal(r.status,200);
+     const previousHtml=await r.text();
+diff --git a/scripts/test-cosmic-dogehub-sandbox-browser.mjs b/scripts/test-cosmic-dogehub-sandbox-browser.mjs
+index 08dbdc4..5461fca 100644
+--- a/scripts/test-cosmic-dogehub-sandbox-browser.mjs
++++ b/scripts/test-cosmic-dogehub-sandbox-browser.mjs
+@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
+ import { chromium } from 'playwright-core';
+ 
+ const cosmic='https://cosmicv2.v75ultimate.workers.dev';
+-const dogehub='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++const dogehub='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+ const apps=JSON.parse(await readFile('apps/apps.json','utf8'));
+ assert.equal(apps.find(app=>app.name==='Cosmic Pr-xy')?.path,dogehub);
+ assert.ok(apps.every(app=>!app.path.includes('cosmicpr0xy.p-5778.workers.dev')));
+diff --git a/scripts/test-cosmic-prxy-handoff-live-ui.mjs b/scripts/test-cosmic-prxy-handoff-live-ui.mjs
+index 994cfea..b7b7dd6 100644
+--- a/scripts/test-cosmic-prxy-handoff-live-ui.mjs
++++ b/scripts/test-cosmic-prxy-handoff-live-ui.mjs
+@@ -89,7 +89,7 @@ try {
+     },{origin,account});
+     return context;
+   }
+-  const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++  const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+   stage='old launcher URL no longer loads the legacy Worker';
+   const legacyContext=await browser.newContext();
+   const legacyPage=await legacyContext.newPage();
+diff --git a/scripts/test-cosmic-prxy-login-browser.mjs b/scripts/test-cosmic-prxy-login-browser.mjs
+index 5365244..5f9ffce 100644
+--- a/scripts/test-cosmic-prxy-login-browser.mjs
++++ b/scripts/test-cosmic-prxy-login-browser.mjs
+@@ -11,7 +11,8 @@ const allowed=cdn+'/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
+ const pinned=allowed.replace('@main','@cca11018c097d5dc4aa0ea4a080262618c96e580');
+ const prior=allowed.replace('@main','@0b0da010966226a94147d6fcb54f6577d7a4c0eb');
+ const previous=allowed.replace('@main','@c1709d73b3d13e352e222bac4e98dc0486dad839');
+-const current=allowed.replace('@main','@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb');
++const rollback=allowed.replace('@main','@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb');
++const current=allowed.replace('@main','@ecf14fac8401b4ee5256481f428bac2cf0ac1789');
+ const username='Cosmic fixture', password='fixture-only-password', token='fixture-only-account-token';
+ const statusId='cbcf1159-bcff-4269-9191-990102db68c1';
+ let revoked=false;
+@@ -77,7 +78,7 @@ try {
+       const req=route.request(), url=new URL(req.url()), body=req.postData();
+       if(url.origin!==origin){
+         if(body?.includes(password) || (await req.allHeaders()).authorization) nonCosmicCredentialRequests++;
+-        if([allowed,pinned,prior,previous,current].includes(url.href)||url.href==='https://ultimate-guy.github.io/dogehub-staticv2/index.svg') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
++        if([allowed,pinned,prior,previous,current,rollback].includes(url.href)||url.href==='https://ultimate-guy.github.io/dogehub-staticv2/index.svg') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
+         if(url.href===cdn+'/sandbox-test') return route.fulfill({contentType:'text/html',body:`<iframe sandbox="allow-top-navigation-by-user-activation" src="/button"></iframe>`});
+         if(url.href===cdn+'/button') return route.fulfill({contentType:'text/html',body:`<a target="_top" href="${origin+loginPath}">Continue with Cosmic</a>`});
+         return route.abort();
+@@ -214,7 +215,7 @@ try {
+   await frameTest.close();
+ 
+   // A broken optional config endpoint must not turn an exact allowed link into a fallback.
+-  for (const target of [allowed,pinned,prior,previous,current]) {
++  for (const target of [allowed,pinned,prior,previous,current,rollback]) {
+     const page=await open({entry:true});
+     await page.route(origin+'/api/cosmic-pr-xy/return-config',route=>route.abort('failed'));
+     await page.goto(origin+loginPath+'?return='+encodeURIComponent(target));
+diff --git a/scripts/test-cosmic-prxy-password-live.mjs b/scripts/test-cosmic-prxy-password-live.mjs
+index 4495cd4..b19f4cb 100644
+--- a/scripts/test-cosmic-prxy-password-live.mjs
++++ b/scripts/test-cosmic-prxy-password-live.mjs
+@@ -14,7 +14,7 @@ const loginScript=origin+'/apps/cosmic-pr-xy/login.js';
+ const expectedLoginScriptDigest=createHash('sha256').update(readFileSync('apps/cosmic-pr-xy/login.js')).digest('hex');
+ const clean=origin+'/apps/cosmic-pr-xy/login';
+ const app=origin+'/apps/cosmic-pr-xy/';
+-const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg';
++const cdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg';
+ const previousCdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@c1709d73b3d13e352e222bac4e98dc0486dad839/index.svg';
+ const priorCdn='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@0b0da010966226a94147d6fcb54f6577d7a4c0eb/index.svg';
+ const originalMain='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
+diff --git a/scripts/test-cosmic-prxy-session.mjs b/scripts/test-cosmic-prxy-session.mjs
+index b9b6540..378e923 100644
+--- a/scripts/test-cosmic-prxy-session.mjs
++++ b/scripts/test-cosmic-prxy-session.mjs
+@@ -9,7 +9,7 @@ const [registry, shell, accountScript, bridge, workerSource] = await Promise.all
+ ].map(read));
+ const [app, ...duplicates] = JSON.parse(registry).filter(row => row.name === 'Cosmic Pr-xy');
+ assert.equal(duplicates.length, 0);
+-assert.equal(app.path, 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg');
++assert.equal(app.path, 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg');
+ assert.match(shell, /bindCosmicPrxySession\?\.\(frame,target\)/);
+ const relayOrigin = 'https://cosmicpr0xy.p-5778.workers.dev';
+ const origin = 'https://cosmic.test';
+diff --git a/scripts/test-futurniture-notes.mjs b/scripts/test-futurniture-notes.mjs
+index af1e953..13d0b67 100644
+--- a/scripts/test-futurniture-notes.mjs
++++ b/scripts/test-futurniture-notes.mjs
+@@ -105,7 +105,7 @@ assert.equal(fallbackResult.optionId, "query", "Failover must skip fixed destina
+ assert.deepEqual(fallbackResult.attempted, ["cosmic", "query"]);
+ assert.equal(fallbackCalls.length, 3, "Failover probes the preferred route twice before checking a target-aware route");
+ 
+-assert.ok(apps.some(item => item.name === "Cosmic Pr-xy" && item.path === "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg"),
++assert.ok(apps.some(item => item.name === "Cosmic Pr-xy" && item.path === "https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg"),
+   "Cosmic Pr-xy must launch the approved DogeHub CDN copy from the Cosmic Apps registry");
+ assert.ok(apps.some(item => item.name === "Futurniture" && item.path === "futurniture/index.html"),
+   "Futurniture must remain registered independently");
+diff --git a/scripts/test-rook-pin-local.mjs b/scripts/test-rook-pin-local.mjs
+new file mode 100644
+index 0000000..af78079
+--- /dev/null
++++ b/scripts/test-rook-pin-local.mjs
+@@ -0,0 +1,18 @@
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++const source=await readFile('worker.js','utf8');
++const { default: worker }=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
++const base='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@';
++for(const pin of ['ecf14fac8401b4ee5256481f428bac2cf0ac1789','86a8d8fb2872460e0cc9f6d89c31833dbd783fbb']) {
++  const target=base+pin+'/index.svg';
++  const path='/apps/app.html?'+new URLSearchParams({url:target,name:'Cosmic Pr-xy'});
++  const response=await worker.fetch(new Request('https://cosmic.test'+path),{});
++  assert.equal(response.status,200);
++  const html=await response.text();
++  assert.ok(html.includes(`src="${target}"`));
++  assert.match(html,/sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation"/);
++}
++const login=await readFile('apps/cosmic-pr-xy/login.js','utf8');
++assert.ok(login.includes('@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg'));
++assert.ok(login.includes('@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg'));
++console.log('Current and rollback worker launcher checks passed; both pins in login script.');
+diff --git a/worker.js b/worker.js
+index ab23d68..676c37a 100644
+--- a/worker.js
++++ b/worker.js
+@@ -11003,9 +11003,10 @@ const COSMIC_PRXY_CHECK_PATH='/apps/cosmic-pr-xy/session-check.html';
+ const COSMIC_PRXY_CDN_ANCESTOR='https://cdn.jsdelivr.net';
+ const COSMIC_DOGEHUB_COPY='Ultimate-Guy/dogehub-staticv2';
+ const COSMIC_DOGEHUB_FRAME_BASE=`https://cdn.jsdelivr.net/gh/${COSMIC_DOGEHUB_COPY}`;
+-const COSMIC_DOGEHUB_FRAME=`${COSMIC_DOGEHUB_FRAME_BASE}@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg`;
++const COSMIC_DOGEHUB_FRAME=`${COSMIC_DOGEHUB_FRAME_BASE}@ecf14fac8401b4ee5256481f428bac2cf0ac1789/index.svg`;
+ const COSMIC_DOGEHUB_ALLOWED_FRAMES=new Set([
+   COSMIC_DOGEHUB_FRAME,
++  `${COSMIC_DOGEHUB_FRAME_BASE}@86a8d8fb2872460e0cc9f6d89c31833dbd783fbb/index.svg`,
+   `${COSMIC_DOGEHUB_FRAME_BASE}@c1709d73b3d13e352e222bac4e98dc0486dad839/index.svg`,
+   `${COSMIC_DOGEHUB_FRAME_BASE}@0b0da010966226a94147d6fcb54f6577d7a4c0eb/index.svg`,
+   `${COSMIC_DOGEHUB_FRAME_BASE}@main/index.svg`,

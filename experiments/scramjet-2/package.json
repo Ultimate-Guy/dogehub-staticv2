@@ -1,0 +1,24 @@
+{
+  "name": "dogehub-scramjet-2-spike",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test:local": "node test/local-e2e.mjs",
+    "test:gate": "node test/gate-storage.mjs",
+    "test:legacy": "node test/legacy-route.mjs"
+  },
+  "dependencies": {
+    "@mercuryworkshop/epoxy-transport": "3.0.2",
+    "@mercuryworkshop/scramjet": "2.1.0",
+    "@mercuryworkshop/scramjet-controller": "0.1.0"
+  },
+  "devDependencies": {
+    "@mercuryworkshop/wisp-js": "0.5.4",
+    "playwright-core": "1.55.0",
+    "vite": "7.3.1",
+    "vite-plugin-static-copy": "3.1.6"
+  }
+}

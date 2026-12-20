@@ -6394,28 +6394,41 @@ var LibcurlClient = class {
       }
     }
   }
+  // Wait for the embedded WASM runtime before creating a session. BareMux can
+  // call init concurrently for several requests while the runtime is loading.
+  initPromise = null;
   async init() {
-    if (this.transport)
-      libcurl.transport = this.transport;
-    libcurl.set_websocket(this.wisp);
-    this.session = new libcurl.HTTPSession({
-      proxy: this.proxy
-    });
-    if (this.connections)
-      this.session.set_connections(...this.connections);
-    this.ready = libcurl.ready;
-    if (this.ready) {
-      console.log("running libcurl.js v" + libcurl.version.lib);
-      return;
-    }
-    ;
-    await new Promise((resolve, reject) => {
-      libcurl.onload = () => {
-        console.log("loaded libcurl.js v" + libcurl.version.lib);
+    if (this.ready) return;
+    if (!this.initPromise) {
+      this.initPromise = (async () => {
+        if (!libcurl.ready) {
+          await new Promise((resolve, reject) => {
+            let timer;
+            const cleanup = () => {
+              clearTimeout(timer);
+              libcurl.events.removeEventListener("libcurl_load", onLoad);
+              libcurl.events.removeEventListener("libcurl_abort", onAbort);
+            };
+            const onLoad = () => { cleanup(); resolve(); };
+            const onAbort = (event) => { cleanup(); reject(new Error("libcurl WASM initialization failed", { cause: event.detail })); };
+            libcurl.events.addEventListener("libcurl_load", onLoad);
+            libcurl.events.addEventListener("libcurl_abort", onAbort);
+            timer = setTimeout(() => { cleanup(); reject(new Error("libcurl WASM initialization timed out")); }, 30000);
+            // Do not miss a load between the first check and listener setup.
+            if (libcurl.ready) onLoad();
+          });
+        }
+        if (this.transport) libcurl.transport = this.transport;
+        libcurl.set_websocket(this.wisp);
+        this.session = new libcurl.HTTPSession({ proxy: this.proxy });
+        if (this.connections) this.session.set_connections(...this.connections);
         this.ready = true;
-        resolve(null);
-      };
-    });
+      })().catch((error) => {
+        this.initPromise = null;
+        throw error;
+      });
+    }
+    return this.initPromise;
   }
   ready = false;
   async meta() {

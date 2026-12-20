@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Scramjet 2 isolated spike</title></head>
+<body>
+  <h1>Scramjet 2 isolated spike</h1>
+  <p>Local experiment only. This is not the Cosmic launcher.</p>
+  <form id="form">
+    <label>Wisp URL <input id="wisp" type="url" value="wss://rook.hciledcloud.com/sync/" required></label>
+    <label>Test URL <input id="target" type="url" value="https://example.org/" required></label>
+    <button>Open test page</button>
+  </form>
+  <p id="status" role="status">Not started.</p>
+  <iframe id="frame" title="Test page" style="width:100%;height:70vh"></iframe>
+  <script src="/scramjet/scramjet.js"></script>
+  <script src="/controller/controller.api.js"></script>
+  <script type="module" src="/main.js"></script>
+</body></html>

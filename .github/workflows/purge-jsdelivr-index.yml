@@ -1,4 +1,4 @@
-name: Purge jsDelivr cache for index.svg
+name: Refresh jsDelivr main assets
 
 on:
   push:
@@ -8,23 +8,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: jsdelivr-main-refresh
+  cancel-in-progress: true
+
 jobs:
   purge:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Request purge (HTTP must succeed)
-        run: |
-          curl -fsS "https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg" -o /tmp/purge.json
-          cat /tmp/purge.json; echo
-      - name: Wait until @main serves the current index.svg
-        run: |
-          expected='__COSMIC_LOOK__'
-          url="https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg"
-          for i in $(seq 1 20); do
-            if curl -fsS "$url" | grep -q "$expected"; then
-              echo "@main is current after $i check(s)"; exit 0
-            fi
-            echo "check $i: @main still old"; sleep 60
-          done
-          echo "@main still serves the old index.svg after 20 minutes" >&2; exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Purge and verify exact CDN bytes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 scripts/refresh-jsdelivr.py
