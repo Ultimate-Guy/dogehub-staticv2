@@ -4,6 +4,12 @@ on:
     branches: ['arena/9d87128b-dogehub-staticv2']
     paths: ['scripts/rook-live-smoke.mjs', 'chunks/fcuaFGHF.js', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**', 'chunks/DBPK3IxI.js', 'sj2/**', 'sj2-route/**']
   workflow_dispatch:
+    inputs:
+      test_main:
+        description: Test the stable @main CDN URL instead of the candidate commit
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -61,7 +67,7 @@ jobs:
           DOGEHUB_TEST_ENGINE: ${{ matrix.engine }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
           DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
-          DOGEHUB_TEST_COMMIT: ${{ github.sha }}
+          DOGEHUB_TEST_COMMIT: ${{ inputs.test_main && 'main' || github.sha }}
         run: |
           node --input-type=module -e '
             import fs from "node:fs";

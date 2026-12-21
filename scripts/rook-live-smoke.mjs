@@ -11,7 +11,7 @@ import {createHash} from 'node:crypto';
 
 const origin='https://cosmic-predeploy.example';
 const revision=process.env.DOGEHUB_TEST_COMMIT || 'ecf14fac8401b4ee5256481f428bac2cf0ac1789';
-assert.match(revision,/^[a-f0-9]{40}$/);
+assert.match(revision,/^(?:[a-f0-9]{40}|main)$/);
 const cdn=`https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@${revision}/index.svg`;
 const pages='https://ultimate-guy.github.io/dogehub-staticv2/';
 const rook='wss://rook.hciledcloud.com/sync/';
