@@ -64,6 +64,7 @@ try {
     await page.goto(base+'/index.svg');
     const address=page.getByPlaceholder('Search Google or type URL',{exact:true});
     await address.waitFor({state:'visible',timeout:30000});
+    assert.equal(await page.locator('#scramjet-runtime-version').count(),0,'badge must not appear before scram-jet initializes');
     await address.fill(`http://127.0.0.1:${originPort}/`);await address.press('Enter');
     const deadline=Date.now()+30000;let frame;
     while(Date.now()<deadline&&!frame){frame=page.frames().find(f=>{try{return new URL(f.url()).pathname.startsWith(basePath+'/sj2-route/');}catch{return false;}});if(!frame)await page.waitForTimeout(100);}
@@ -73,6 +74,10 @@ try {
   const test=await openAndNavigate(portA);
   await test.frame.getByText('SCR2_PAGE_OK').waitFor({timeout:30000});
   await test.frame.getByText('SCR2_SCRIPT_OK').waitFor({timeout:15000});
+  const badge=test.page.locator('#scramjet-runtime-version');
+  await badge.waitFor({state:'visible',timeout:10000});
+  assert.equal(await badge.textContent(),'scram-jet 2.1.0 initialized');
+  assert.equal(await test.page.evaluate(()=>globalThis.$scramjet.versionInfo.version),'2.1.0');
   await test.frame.getByText('Go next').click();
   await test.frame.getByText('NEXT_PAGE_OK').waitFor({timeout:30000});
   await test.frame.evaluate(()=>history.back());

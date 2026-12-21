@@ -184,6 +184,12 @@ try {
       if(!rendered) await new Promise(resolve=>setTimeout(resolve,300));
     }
     if(!rendered) throw new Error(`The destination did not render on attempt ${attempt}/${attempts}`);
+    if (testScram) {
+      const badge=currentEmbed.locator('#scramjet-runtime-version');
+      await badge.waitFor({state:'visible',timeout:10000});
+      assert.equal(await badge.textContent(),'scram-jet 2.1.0 initialized','badge must report the initialized engine version');
+      assert.equal(await currentEmbed.evaluate(()=>globalThis.$scramjet?.versionInfo?.version),'2.1.0','runtime must report the expected engine version');
+    }
     console.log(`PASS: real Rook navigation ${attempt}/${attempts} rendered expected content.`);
   }
   for (const frame of page.frames().filter(frame=>proxyRoute(frame.url()))) {
