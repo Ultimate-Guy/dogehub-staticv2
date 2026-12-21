@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parent.parent
 os.chdir(root)
 base = 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/'
 purge = 'https://purge.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/'
-runtime_roots = {'assets', 'chunks', 'q', 'x', 'y', 'z'}
+runtime_roots = {'assets', 'chunks', 'q', 'x', 'y', 'z', 'sj2', 'sj2-route'}
 runtime_files = {'index.svg', 'index.html', 'UqXob4bh.js', 'favicon.ico', 'icon.svg', 'logo.svg', 'loadersw.js', 'sw.js', 's_sw.js'}
 
 def tracked(*args):

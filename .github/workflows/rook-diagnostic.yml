@@ -2,7 +2,7 @@ name: Rook candidate browser diagnostic
 on:
   push:
     branches: ['arena/9d87128b-dogehub-staticv2']
-    paths: ['scripts/rook-live-smoke.mjs', 'chunks/fcuaFGHF.js', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**']
+    paths: ['scripts/rook-live-smoke.mjs', 'chunks/fcuaFGHF.js', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**', 'chunks/DBPK3IxI.js', 'sj2/**', 'sj2-route/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,10 @@ jobs:
           - probe: example
             label: repeated example
             attempts: 6
+          - probe: example
+            label: scram-jet launcher
+            attempts: 2
+            engine: scr
     steps:
       - name: Check out this diagnostic
         uses: actions/checkout@v4
@@ -54,6 +58,7 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           COSMIC_ROOK_PROBE: ${{ matrix.probe }}
           DOGEHUB_NAV_ATTEMPTS: ${{ matrix.attempts }}
+          DOGEHUB_TEST_ENGINE: ${{ matrix.engine }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
           DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
           DOGEHUB_TEST_COMMIT: ${{ github.sha }}
@@ -95,8 +100,11 @@ jobs:
           npm run test:gate
           node test/startup-recovery.mjs
           node test/settings-visibility.mjs
+          node ../../scripts/build-sj2.mjs --check
           node test/ultraviolet-version.mjs
           node test/ultraviolet-custom.mjs
+          node test/scramjet2-launcher-custom.mjs
+          TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
           npm run test:local
           npm run test:legacy
 
