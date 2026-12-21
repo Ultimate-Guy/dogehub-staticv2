@@ -105,3 +105,23 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node test/rook-live.mjs
+
+  live-wrapper:
+    name: Live Worker CDN and appearance diagnostic
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependency
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Check actual Worker and CDN with fixture status
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          FRAME_PROBE_URL: https://cosmicpr-xy.v75.workers.dev/
+        run: node scripts/live-wrapper-diagnostic.mjs
