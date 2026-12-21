@@ -95,6 +95,8 @@ jobs:
           npm run test:gate
           node test/startup-recovery.mjs
           node test/settings-visibility.mjs
+          node test/ultraviolet-version.mjs
+          node test/ultraviolet-custom.mjs
           npm run test:local
           npm run test:legacy
 

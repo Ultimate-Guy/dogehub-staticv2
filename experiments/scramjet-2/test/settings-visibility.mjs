@@ -28,13 +28,27 @@ try {
   await page.goto(base+'/test-setup');
   const result=await page.evaluate(async()=>{
     const {__testAdvancedConfig:config}=await import('/chunks/fcuaFGHF.test.js');
-    const options={wServer:'wss://fixture.invalid/'};
-    let writes=0;
-    const controls=Object.values(config({options,updateOption(){writes++;}})).map(item=>item.name);
-    return {controls,savedServer:options.wServer,writes};
+    function build(server) {
+      const writes=[];
+      const options={wServer:server};
+      const controls=Object.values(config({options,updateOption(value){writes.push(value);}}));
+      return {options,controls,writes,field:controls.find(item=>item.name==='Wisp Config')};
+    }
+    const fresh=build('wss://rook.hciledcloud.com/sync/');
+    const missing=build(undefined);
+    const custom=build('wss://fixture.invalid/');
+    custom.field.action('  wss://other.invalid/sync/  ');
+    custom.field.action('');
+    return {names:custom.controls.map(item=>item.name),defaultValue:fresh.field.value,
+      missingValue:missing.field.value,customValue:custom.field.value,
+      savedServer:custom.options.wServer,writes:custom.writes,description:custom.field.desc};
   });
-  assert.deepEqual(result.controls,['Confirm Leave','Disable Ads','Export Settings','Import Settings','Reset Instance']);
+  assert.deepEqual(result.names,['Confirm Leave','Wisp Config','Disable Ads','Export Settings','Import Settings','Reset Instance']);
+  assert.equal(result.defaultValue,'');
+  assert.equal(result.missingValue,'');
+  assert.equal(result.customValue,'wss://fixture.invalid/');
   assert.equal(result.savedServer,'wss://fixture.invalid/');
-  assert.equal(result.writes,0);
-  console.log('PASS: Wisp Config is absent; other controls and the saved server remain unchanged.');
+  assert.deepEqual(result.writes,[{wServer:'wss://other.invalid/sync/'},{wServer:'wss://rook.hciledcloud.com/sync/'}]);
+  assert.match(result.description,/blank.*default Rook/);
+  console.log('PASS: blank default, visible custom server, preserved settings, and clearing back to Rook.');
 } finally {await browser.close();await server.close();}
