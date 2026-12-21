@@ -285,13 +285,49 @@ window.__COSMIC_THEME_CSS__ = "/* Cosmic theme for the Pr-xy app shell: deep blu
   }
 
   async function startEngine() {
-    gate.remove();
-    await seedWisp();
+    // Keep the gate visible until the app actually mounts. If a CDN request or
+    // module initialization fails, removing it first leaves a blank page.
+    status.textContent = 'Opening Cosmic Pr-xy...';
+    button.hidden = true;
+    const root = document.getElementById('root');
+    let settled = false;
+    let observer;
+    let startupTimer;
+    function complete() {
+      if (settled || !root || !root.firstElementChild) return;
+      settled = true;
+      clearTimeout(startupTimer);
+      observer.disconnect();
+      gate.remove();
+    }
+    function failed() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(startupTimer);
+      if (observer) observer.disconnect();
+      status.textContent = 'Cosmic Pr-xy could not start. Please try again.';
+      button.textContent = 'Retry';
+      button.href = location.href;
+      button.target = '_self';
+      button.hidden = false;
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        location.reload();
+      }, { once: true });
+    }
+    if (!root) return failed();
+    observer = new MutationObserver(complete);
+    observer.observe(root, { childList: true });
+    startupTimer = setTimeout(failed, 20000);
+    try { await seedWisp(); } catch (_) { /* Existing engine defaults remain available. */ }
+    if (settled) return;
     const entry = document.createElement('script');
     entry.type = 'module';
     entry.setAttribute('crossorigin', '');
+    entry.addEventListener('error', failed, { once: true });
     entry.src = './UqXob4bh.js';
     document.body.appendChild(entry);
+    complete();
   }
 
   function showSignIn(message) {

@@ -83,6 +83,7 @@ jobs:
           node ../../workers/private-frame/browser.test.mjs
           node ../../workers/private-frame/return.test.mjs
           npm run test:gate
+          node test/startup-recovery.mjs
           npm run test:local
           npm run test:legacy
 
@@ -120,8 +121,11 @@ jobs:
       - name: Install isolated browser test dependency
         working-directory: experiments/scramjet-2
         run: npm ci --no-audit --no-fund
+      - name: Fetch the production main file for comparison
+        run: git fetch --depth=1 origin main
       - name: Check actual Worker and CDN with fixture status
         env:
           CHROME_PATH: /usr/bin/google-chrome
           FRAME_PROBE_URL: https://cosmicpr-xy.v75.workers.dev/
+          EXPECTED_INDEX_REF: FETCH_HEAD
         run: node scripts/live-wrapper-diagnostic.mjs

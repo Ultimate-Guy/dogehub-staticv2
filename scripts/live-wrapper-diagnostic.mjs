@@ -2,6 +2,7 @@
 // The session response is a local fixture. No accounts or credentials are used.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {chromium} from '../experiments/scramjet-2/node_modules/playwright-core/index.mjs';
 
@@ -9,7 +10,9 @@ const wrapper=process.env.FRAME_PROBE_URL;
 assert.ok(wrapper && new URL(wrapper).protocol==='https:','Configure the public frame probe URL');
 const prefix='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
 const launcher='https://cosmicv2.v75ultimate.workers.dev/apps/app.html?'+new URLSearchParams({url:prefix,name:'Cosmic Pr-xy'});
-const expected=createHash('sha256').update(await readFile('index.svg')).digest('hex');
+// Compare production to main, not to a newer unmerged candidate.
+const bytes=process.env.EXPECTED_INDEX_REF ? execFileSync('git',['show',`${process.env.EXPECTED_INDEX_REF}:index.svg`]) : await readFile('index.svg');
+const expected=createHash('sha256').update(bytes).digest('hex');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:['--no-sandbox']});
 let failed=false;
 try {
