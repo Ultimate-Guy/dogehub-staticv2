@@ -143,21 +143,38 @@ try {
   }));
   assert.equal(configured,rook);
   console.log('Fresh profile: the pinned DogeHub stored the Rook default.');
-  stage='navigate a public page through Rook and verify rendered content';
-  await address.fill(probe.url);
-  await address.press('Enter');
-  const deadline=Date.now()+35000;
-  while(Date.now()<deadline && !rendered) {
-    for(const frame of page.frames()) {
-      if(!proxyRoute(frame.url())) continue;
-      attemptedProxyFrame=true;
-      try {
-        const identity = probe.title ? (await frame.title()) === probe.title :
-          await frame.getByRole('heading',{name:probe.heading,exact:true}).isVisible();
-        if(identity && await frame.getByText(probe.text).first().isVisible()) rendered=true;
-      } catch (_) { /* A navigation may replace the frame during this poll. */ }
+  const attempts=Number(process.env.DOGEHUB_NAV_ATTEMPTS || '1');
+  assert.ok(Number.isInteger(attempts) && attempts>=1 && attempts<=10, 'invalid navigation count');
+  for (let attempt=1;attempt<=attempts;attempt++) {
+    stage=`navigate a public page through Rook and verify rendered content (attempt ${attempt}/${attempts})`;
+    rendered=false;
+    // Reloading the wrapper keeps this browser profile and its saved settings,
+    // while exercising a new search from the application's home screen.
+    const currentEmbed=attempt===1 ? embed : await (async()=>{
+      await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:20000});
+      const next=await (await page.locator('#appframe').elementHandle()).contentFrame();
+      await next.waitForURL(cdn,{waitUntil:'domcontentloaded',timeout:15000});
+      return next;
+    })();
+    const input=currentEmbed.getByPlaceholder('Search Google or type URL',{exact:true});
+    await input.waitFor({state:'visible',timeout:20000});
+    await input.fill(probe.url);
+    await input.press('Enter');
+    const deadline=Date.now()+35000;
+    while(Date.now()<deadline && !rendered) {
+      for(const frame of page.frames()) {
+        if(!proxyRoute(frame.url())) continue;
+        attemptedProxyFrame=true;
+        try {
+          const identity = probe.title ? (await frame.title()) === probe.title :
+            await frame.getByRole('heading',{name:probe.heading,exact:true}).isVisible();
+          if(identity && await frame.getByText(probe.text).first().isVisible()) rendered=true;
+        } catch (_) { /* A navigation may replace the frame during this poll. */ }
+      }
+      if(!rendered) await new Promise(resolve=>setTimeout(resolve,300));
     }
-    if(!rendered) await new Promise(resolve=>setTimeout(resolve,300));
+    if(!rendered) throw new Error(`The destination did not render on attempt ${attempt}/${attempts}`);
+    console.log(`PASS: real Rook navigation ${attempt}/${attempts} rendered expected content.`);
   }
   for (const frame of page.frames().filter(frame=>proxyRoute(frame.url()))) {
     try {

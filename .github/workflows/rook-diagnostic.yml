@@ -2,19 +2,28 @@ name: Rook candidate browser diagnostic
 on:
   push:
     branches: ['arena/9d87128b-dogehub-staticv2']
-    paths: ['scripts/rook-live-smoke.mjs', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**']
+    paths: ['scripts/rook-live-smoke.mjs', 'chunks/fcuaFGHF.js', '.github/workflows/rook-diagnostic.yml', 'x/a.mjs', 'y/a.js', 'tests/libcurl-init.test.mjs', 'tests/transport-registration.test.mjs', 'experiments/scramjet-2/**', 'workers/private-frame/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   candidate:
-    name: Candidate Rook browser check (${{ matrix.probe }})
+    name: Candidate Rook browser check (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        probe: [example, iana]
+        include:
+          - probe: example
+            label: example
+            attempts: 1
+          - probe: iana
+            label: iana
+            attempts: 1
+          - probe: example
+            label: repeated example
+            attempts: 6
     steps:
       - name: Check out this diagnostic
         uses: actions/checkout@v4
@@ -44,6 +53,7 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
           COSMIC_ROOK_PROBE: ${{ matrix.probe }}
+          DOGEHUB_NAV_ATTEMPTS: ${{ matrix.attempts }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
           DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
           DOGEHUB_TEST_COMMIT: ${{ github.sha }}
@@ -84,6 +94,7 @@ jobs:
           node ../../workers/private-frame/return.test.mjs
           npm run test:gate
           node test/startup-recovery.mjs
+          node test/settings-visibility.mjs
           npm run test:local
           npm run test:legacy
 
