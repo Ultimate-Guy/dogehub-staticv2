@@ -19,10 +19,10 @@ const origin = http.createServer((request, response) => {
     response.end("document.querySelector('#script-result').textContent='LOCAL_SCRIPT_OK';");
   } else {
     response.writeHead(200, { 'content-type': 'text/html' });
-    response.end('<!doctype html><h1>LOCAL_CONTENT_OK</h1><p id="script-result">waiting</p><script src="/script.js"></script>');
+    response.end(`<!doctype html><h1>${request.url==='/second'?'SECOND_CONTENT_OK':'LOCAL_CONTENT_OK'}</h1><p id="script-result">waiting</p><script src="/script.js"></script>`);
   }
 });
-let relay, vite, browser;
+let relay, relayB, vite, browser;
 try {
   const originPort = await listen(origin);
   wisp.options.allow_loopback_ips = true;
@@ -33,6 +33,10 @@ try {
   relay = http.createServer((req, res) => { res.writeHead(404).end(); });
   relay.on('upgrade', (request, socket, head) => { connections++; wisp.routeRequest(request, socket, head); });
   const relayPort = await listen(relay);
+  let secondConnections = 0;
+  relayB = http.createServer((req, res) => { res.writeHead(404).end(); });
+  relayB.on('upgrade', (request, socket, head) => { secondConnections++; wisp.routeRequest(request, socket, head); });
+  const relayPortB = await listen(relayB);
   vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
   await vite.listen();
   const appPort = vite.httpServer.address().port;
@@ -51,6 +55,17 @@ try {
   assert.ok(requests.includes('/') && requests.includes('/script.js'), 'HTML and JavaScript must reach the test origin');
   assert.deepEqual(errors, [], 'no uncaught page errors');
   console.log('PASS: local page and its script rendered through the local Wisp server.');
+  // Change the configured relay in the same page/controller. This is still an
+  // isolated test; it does not exercise the production settings integration.
+  await page.fill('#wisp', `ws://127.0.0.1:${relayPortB}/`);
+  await page.fill('#target', `http://127.0.0.1:${originPort}/second`);
+  await page.click('button');
+  await frame.getByRole('heading', { name: 'SECOND_CONTENT_OK' }).waitFor({ timeout: 30000 });
+  await frame.getByText('LOCAL_SCRIPT_OK').waitFor({ timeout: 15000 });
+  assert.ok(secondConnections > 0, 'updated controller must use the second local relay');
+  assert.ok(requests.includes('/second'), 'second route must reach the local origin');
+  assert.deepEqual(errors, [], 'no uncaught errors while changing relay');
+  console.log('PASS: existing 2.1.0 controller switched to a different local Wisp server.');
   await page.close();
 
   // A fresh profile with an unavailable relay must not render the sentinel.
@@ -72,5 +87,6 @@ try {
   await browser?.close();
   await vite?.close();
   if (relay?.listening) await close(relay);
+  if (relayB?.listening) await close(relayB);
   if (origin.listening) await close(origin);
 }
