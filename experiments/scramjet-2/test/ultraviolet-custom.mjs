@@ -70,6 +70,7 @@ try {
     const test=await openAndNavigate(port);
     await test.frame.getByText('UV_PAGE_OK').waitFor({timeout:30000});
     await test.frame.getByText('UV_SCRIPT_OK').waitFor({timeout:15000});
+    assert.equal(await test.page.locator('#scramjet-runtime-version').count(),0,'ultra-violet must not claim scram-jet initialized');
     await test.context.close();
   }
   assert.ok(a>0&&b>0,'both explicitly configured local relays must receive traffic');

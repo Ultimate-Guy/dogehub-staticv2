@@ -40,6 +40,28 @@ async function relaySetting() {
     return (options?.wServer || '').trim() || 'wss://rook.hciledcloud.com/sync/';
   } finally { db.close(); }
 }
+// Temporary diagnostic: only show a version reported by the loaded runtime
+// after its controller has completed initialization. It does not claim that a
+// destination loaded successfully or that the currently selected tab uses it.
+function showRuntimeVersion() {
+  const version = globalThis.$scramjet?.versionInfo?.version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)) return;
+  let badge = document.getElementById('scramjet-runtime-version');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'scramjet-runtime-version';
+    badge.setAttribute('role', 'status');
+    badge.title = 'The engine initialized in this session. Loading a page is a separate check.';
+    Object.assign(badge.style, {
+      position: 'fixed', bottom: '8px', left: '8px', zIndex: '2147483647',
+      padding: '5px 9px', borderRadius: '8px', border: '1px solid #4f9dbd',
+      background: '#071827', color: '#c6f1ff', font: '600 12px system-ui, sans-serif',
+      pointerEvents: 'none', boxShadow: '0 2px 8px #0008'
+    });
+    document.body.appendChild(badge);
+  }
+  badge.textContent = `scram-jet ${version} initialized`;
+}
 async function start() {
   await script('sj2/scramjet.js');
   await script('sj2/controller.api.js');
@@ -65,6 +87,7 @@ async function start() {
       wasmPath: new URL('sj2/scramjet.wasm', root).pathname }
   });
   await controller.wait();
+  showRuntimeVersion();
   return controller;
 }
 export function bindFrame(element, url, decodeLegacy) {
