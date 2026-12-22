@@ -162,3 +162,18 @@ jobs:
           FRAME_PROBE_URL: https://cosmicpr-xy.v75.workers.dev/
           EXPECTED_INDEX_REF: FETCH_HEAD
         run: node scripts/live-wrapper-diagnostic.mjs
+
+  release-query-bytes:
+    name: Verify release-keyed main assets
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch current main and compare release-keyed responses
+        run: |
+          git fetch --no-tags origin main
+          RELEASE_SHA=$(git rev-parse FETCH_HEAD) python3 scripts/check-release-query.py
