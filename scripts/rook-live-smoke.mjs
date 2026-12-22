@@ -34,7 +34,9 @@ const log=join(temp,'network.json');
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox',`--log-net-log=${log}`]});
 let stage='load actual pinned CDN inside candidate wrapper';
 const pinnedBase=new URL('.',cdn).href;
-const testScram=process.env.DOGEHUB_TEST_ENGINE==='scr';
+const engine=process.env.DOGEHUB_TEST_ENGINE || 'uv';
+assert.ok(['auto','scr','uv'].includes(engine),'invalid engine');
+const testScram=engine!=='uv';
 const proxyRoute=url=>url.startsWith(pinnedBase) && (testScram ? /^sj2-route\// : /^(?:q\/r\/|k\/)/).test(url.slice(pinnedBase.length));
 const proxyResponses=new Set();
 const failureSignals=new Set();
@@ -144,11 +146,11 @@ try {
   }));
   assert.equal(configured,rook);
   console.log('Fresh profile: the pinned DogeHub stored the Rook default.');
-  if (testScram) {
-    await embed.evaluate(async () => {
+  {
+    await embed.evaluate(async (engine) => {
       const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('dub-opt');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
-      await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite');const store=tx.objectStore('kv');const request=store.get('options');request.onsuccess=()=>store.put({...request.result,prType:'scr'},'options');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
-    });
+      await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite');const store=tx.objectStore('kv');const request=store.get('options');request.onsuccess=()=>store.put({...request.result,prType:engine},'options');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
+    },engine);
     await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:20000});
     embed=await (await page.locator('#appframe').elementHandle()).contentFrame();
     await embed.waitForURL(cdn,{waitUntil:'domcontentloaded',timeout:15000});

@@ -55,7 +55,7 @@ try {
     await page.goto(base+'/test-setup');
     await page.evaluate(async url=>{
       const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('dub-opt',1);req.onupgradeneeded=()=>req.result.createObjectStore('kv');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({version:'5.0.42',wServer:url,quickLinks:[]},'options');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
+      await new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({version:'5.0.42',wServer:url,quickLinks:[],prType:'uv'},'options');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
     },`ws://127.0.0.1:${relayPort}/`);
     await page.goto(base+'/index.svg');
     const address=page.getByPlaceholder('Search Google or type URL',{exact:true});

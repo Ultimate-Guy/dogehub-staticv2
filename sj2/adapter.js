@@ -1693,32 +1693,128 @@ async function start() {
       wasmPath: new URL("sj2/scramjet.wasm", root).pathname
     }
   });
-  await controller.wait();
+  let readyTimer;
+  try {
+    await Promise.race([
+      controller.wait(),
+      new Promise((_, reject) => {
+        readyTimer = setTimeout(() => reject(new Error("scram-jet controller timed out")), 15e3);
+      })
+    ]);
+  } finally {
+    clearTimeout(readyTimer);
+  }
   showRuntimeVersion();
   return controller;
 }
-function bindFrame(element, url, decodeLegacy) {
+var NAVIGATION_TIMEOUT = 3e4;
+function suppressBuiltinRetry(element) {
+  const state = frames.get(element);
+  return !!state && state.mode === "auto";
+}
+function removeError(element) {
+  const box = element.parentElement?.querySelector("[data-engine-fallback-error]");
+  box?.remove();
+}
+function showError(element, state) {
+  clearTimeout(state.timer);
+  state.stage = "failed";
+  if (!element.isConnected) return;
+  removeError(element);
+  const box = document.createElement("div");
+  box.setAttribute("data-engine-fallback-error", "");
+  box.setAttribute("role", "alert");
+  box.textContent = "Unable to open this page with either scram-jet or ultra-violet. Check the W-sp connection and try again.";
+  Object.assign(box.style, {
+    position: "absolute",
+    inset: "0",
+    zIndex: "50",
+    display: "grid",
+    placeItems: "center",
+    padding: "24px",
+    textAlign: "center",
+    background: "#07131f",
+    color: "#eaf6ff",
+    font: "600 16px system-ui, sans-serif"
+  });
+  element.parentElement?.appendChild(box);
+}
+function fallback(element, state, sequence) {
+  if (!element.isConnected || state.sequence !== sequence || state.mode !== "auto" || state.stage !== "scr") return;
+  clearTimeout(state.timer);
+  state.stage = "uv";
+  element.src = new URL("q/r/" + state.encode(state.target), root).href;
+  state.timer = setTimeout(() => {
+    if (state.sequence === sequence && state.stage === "uv") showError(element, state);
+  }, NAVIGATION_TIMEOUT);
+}
+function monitorFrame(element, state) {
+  element.addEventListener("load", () => {
+    if (state.mode !== "auto") return;
+    let href, doc;
+    try {
+      href = element.contentWindow.location.href;
+      doc = element.contentDocument;
+    } catch {
+      return;
+    }
+    if (state.stage === "scr" && state.frame && path(href) === state.frame.prefix + encodeURIComponent(state.target)) {
+      if (doc?.body?.textContent?.startsWith("Internal Service Worker Error:")) fallback(element, state, state.sequence);
+      else {
+        clearTimeout(state.timer);
+        state.stage = "done";
+      }
+    } else if (state.stage === "uv" && path(href).startsWith(new URL("q/r/", root).pathname) && path(element.src) === new URL("q/r/" + state.encode(state.target), root).pathname) {
+      if (doc?.getElementById("errorTitle") && doc?.getElementById("uvHostname") && doc?.getElementById("errorTrace")) showError(element, state);
+      else {
+        clearTimeout(state.timer);
+        state.stage = "done";
+      }
+    }
+  });
+}
+function bindFrame(element, url, decodeLegacy, encodeUrl, mode = "auto") {
   if (!element) return;
   let state = frames.get(element);
   if (!isRoute(url)) {
     if (state) {
       state.sequence++;
       state.url = null;
+      clearTimeout(state.timer);
+      state.stage = null;
+      state.mode = null;
+      removeError(element);
     }
     return;
   }
   if (!state) {
-    state = { url: null, frame: null, sequence: 0 };
+    state = { url: null, frame: null, sequence: 0, stage: null };
     frames.set(element, state);
+    monitorFrame(element, state);
   }
   const p = path(url);
   if (!p.startsWith(legacy)) {
     state.url = null;
     return;
   }
-  if (state.url === url) return;
+  if (state.url === url) {
+    if (state.mode !== mode) {
+      clearTimeout(state.timer);
+      state.mode = mode;
+      state.stage = null;
+      removeError(element);
+    }
+    return;
+  }
   state.url = url;
+  clearTimeout(state.timer);
+  removeError(element);
+  state.mode = mode;
+  state.target = decodeRoute(url, decodeLegacy);
+  state.encode = encodeUrl;
+  state.stage = mode === "auto" ? "scr" : null;
   const sequence = ++state.sequence;
+  if (mode === "auto") state.timer = setTimeout(() => fallback(element, state, sequence), NAVIGATION_TIMEOUT);
   (async () => {
     const controller = await (ready || (ready = start().catch((error) => {
       ready = null;
@@ -1729,11 +1825,28 @@ function bindFrame(element, url, decodeLegacy) {
       controller.setTransport(new EpoxyTransport({ wisp: relay }));
       currentRelay = relay;
     }
-    if (!element.isConnected || state.sequence !== sequence) return;
-    state.frame || (state.frame = controller.createFrame(element));
-    state.frame.go(decodeRoute(url, decodeLegacy));
+    if (!element.isConnected || state.sequence !== sequence || mode === "auto" && state.stage !== "scr") return;
+    if (!state.frame) {
+      state.frame = controller.createFrame(element);
+      globalThis.$scramjet.Tap.tap(state.frame.hooks.fetch.response, ({ request }) => {
+        const expected = state.frame.prefix + encodeURIComponent(state.target);
+        if (state.mode === "auto" && state.stage === "scr" && request.method === "GET" && request.rawDestination === "iframe" && request.rawUrl.pathname === expected) {
+          clearTimeout(state.timer);
+          state.stage = "done";
+        }
+      });
+      globalThis.$scramjet.Tap.tap(state.frame.hooks.error.request, ({ rawrequest }) => {
+        const expected = state.frame.prefix + encodeURIComponent(state.target);
+        if (state.mode === "auto" && state.stage === "scr" && rawrequest.method === "GET" && rawrequest.destination === "iframe" && new URL(rawrequest.rawUrl).pathname === expected) {
+          fallback(element, state, state.sequence);
+        }
+      });
+    }
+    state.frame.go(state.target);
   })().catch((error) => {
-    if (state.sequence === sequence) state.url = null;
+    if (state.sequence !== sequence) return;
+    if (mode === "auto") fallback(element, state, sequence);
+    else state.url = null;
     console.error("scram-jet 2 initialization failed:", error);
   });
 }
@@ -1742,5 +1855,6 @@ export {
   decodeRoute,
   frameSrc,
   isRoute,
-  markNavigation
+  markNavigation,
+  suppressBuiltinRetry
 };
