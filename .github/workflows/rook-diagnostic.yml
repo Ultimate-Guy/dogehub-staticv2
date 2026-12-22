@@ -34,6 +34,10 @@ jobs:
             label: scram-jet launcher
             attempts: 2
             engine: scr
+          - probe: example
+            label: automatic scram-jet first
+            attempts: 2
+            engine: auto
     steps:
       - name: Check out this diagnostic
         uses: actions/checkout@v4
@@ -109,6 +113,8 @@ jobs:
           node ../../scripts/build-sj2.mjs --check
           node test/ultraviolet-version.mjs
           node test/ultraviolet-custom.mjs
+          TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
+          TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
           node test/scramjet2-launcher-custom.mjs
           TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
           npm run test:local
