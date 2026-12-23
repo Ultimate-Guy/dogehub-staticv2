@@ -19,12 +19,14 @@ try {
     page.on('requestfailed',r=>{if(failures.length<25)failures.push({where:safe(r.url()),kind:r.resourceType(),error:r.failure()?.errorText})});
     page.on('request',r=>{if(['xhr','fetch','websocket'].includes(r.resourceType())&&net.length<80)net.push({method:r.method(),where:safe(r.url()),kind:r.resourceType()})});
     page.on('websocket',w=>{const a={where:safe(w.url()),errors:[],closed:false,sent:0,received:0};sockets.push(a);w.on('socketerror',e=>a.errors.push(String(e).slice(0,160)));w.on('close',()=>a.closed=true);w.on('framesent',()=>a.sent++);w.on('framereceived',()=>a.received++)});
+    page.on('console',e=>{if(/sandbox.*form|form.*sandbox/i.test(e.text()) && issues.length<12)issues.push(e.text().slice(0,160))});
     page.on('pageerror',e=>{if(issues.length<12)issues.push(e.name+': '+e.message.slice(0,100).replace(/https?:\/\/\S+/g,'[url]'))});
     page.on('response',r=>{if(r.status()>=500 && failures.length<12)failures.push({status:r.status(),kind:r.request().resourceType()})});
     let game,started=Date.now();
     try {
       if(mode==='direct') {await page.goto(target,{waitUntil:'domcontentloaded',timeout:45000});game=page.mainFrame();}
       else {
+        if(process.env.TEST_ALLOW_FORMS==='1') await context.route(wrapper,async r=>{const res=await r.fetch();const body=(await res.text()).replace('allow-scripts allow-same-origin allow-top-navigation-by-user-activation','allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');await r.fulfill({response:res,body})});
         await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:true,entry:true},e.origin)})</script>`}));
         const open=async()=>{await page.goto(wrapper,{waitUntil:'domcontentloaded',timeout:30000});let f;for(let i=0;i<300&&!f;i++){f=page.frames().find(f=>f.url().startsWith(cdn+'index.svg'));if(!f)await page.waitForTimeout(100)}assert.ok(f,'launcher missing');await f.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});return f};
         let embed=await open();await embed.evaluate(async m=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});await new Promise((ok,no)=>{const t=db.transaction('kv','readwrite'),s=t.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,prType:m,wServer:'wss://rook.hciledcloud.com/sync/'},'options');t.oncomplete=ok;t.onerror=()=>no(t.error)});db.close()},mode);
@@ -42,7 +44,7 @@ try {
       await textInput.waitFor({state:'visible',timeout:25000});
       await climb.waitFor({state:'visible',timeout:10000});
       const before=await inspect(game);let interaction='not attempted';const began=Date.now();
-      await game.evaluate(()=>{window.__probeClicks=[];document.addEventListener('click',e=>{if((e.target?.textContent||'').trim().toLowerCase()==='climb')window.__probeClicks.push({trusted:e.isTrusted,tag:e.target.tagName,prevented:e.defaultPrevented})},true)});
+      await game.evaluate(()=>{window.__probeClicks=[];document.addEventListener('submit',e=>window.__probeClicks.push({submit:true,trusted:e.isTrusted}),true);document.addEventListener('click',e=>{if((e.target?.textContent||'').trim().toLowerCase()==='climb')window.__probeClicks.push({trusted:e.isTrusted,tag:e.target.tagName,prevented:e.defaultPrevented})},true)});
       await textInput.pressSequentially('smile',{delay:50,timeout:8000});const entered=await textInput.inputValue();assert.equal(entered,'smile');await climb.focus();await page.keyboard.press('Enter');
       await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);const clickDetails=await game.evaluate(()=>({clicks:window.__probeClicks,input:document.querySelector('input:not([type=hidden]),textarea')?.outerHTML,button:[...document.querySelectorAll('button')].find(x=>x.textContent.trim().toLowerCase()==='climb')?.outerHTML}));

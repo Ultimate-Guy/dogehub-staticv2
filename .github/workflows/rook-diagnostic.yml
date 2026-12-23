@@ -223,7 +223,7 @@ jobs:
     name: Noillirk interaction diagnostic
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -237,6 +237,11 @@ jobs:
       - name: Compare direct and engine interactions
         env:
           CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/noillirk-diagnostic.mjs
+      - name: Compare with forms permitted in test wrapper
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_ALLOW_FORMS: '1'
         run: node scripts/noillirk-diagnostic.mjs
 
   settings-probe:
