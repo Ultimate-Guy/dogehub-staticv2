@@ -55,7 +55,7 @@
   // Explicit, user-activated handoff to the wrapper. No proxied page can
   // choose the destination; the wrapper creates only its own launcher shell.
   let blankPanel;
-  document.addEventListener('click', event => {
+  window.addEventListener('click', event => {
     if (!event.target?.closest) return;
     const setting = event.target.closest('span,button');
     if (!setting || norm(setting.textContent) !== 'settings') return;
@@ -72,8 +72,8 @@
     status.setAttribute('role', 'status');
     status.style.cssText = 'margin:8px 0 0;line-height:1.4';
     status.textContent = 'Opens a new tab. Your settings stay unchanged.';
-    button.addEventListener('click', click => {
-      if (!click.isTrusted || window.parent === window) return;
+    window.addEventListener('click', click => {
+      if (click.target !== button || !click.isTrusted || window.parent === window) return;
       let origin;
       try {
         const hinted = new URL(new URL(location.href).searchParams.get('cosmic_wrapper_return'));
@@ -92,7 +92,7 @@
         window.removeEventListener('message', handler);
         if (!done) status.textContent = 'The wrapper did not open a tab. It may need an update or your browser may block popups.';
       }, 2500);
-    });
+    }, true);
     blankPanel.append(button, status);
     document.body.appendChild(blankPanel);
   }, true);
