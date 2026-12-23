@@ -6,7 +6,7 @@ const base='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/';
 const wrapper='https://cosmicpr-xy.v75.workers.dev/';
 const env={CDN_URL:base+'index.svg',ALLOWED_EMBED_ORIGIN:'https://parent.test'};
 const oldFetch=globalThis.fetch;
-globalThis.fetch=async u=>String(u).includes('api.github.com')?Response.json({sha:'a'.repeat(40)}):new Response('same');
+globalThis.fetch=async u=>String(u).includes('github.com')?new Response('0040'+'a'.repeat(40)+' refs/heads/main\n'):new Response('same');
 const response=await worker.fetch(new Request(wrapper),env);
 globalThis.fetch=oldFetch;
 assert.equal(response.status,200);

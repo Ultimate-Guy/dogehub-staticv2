@@ -4,7 +4,7 @@ import {chromium} from '../../experiments/scramjet-2/node_modules/playwright-cor
 import worker from './release-worker.mjs';
 const env={CDN_URL:'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg',ALLOWED_EMBED_ORIGIN:'https://allowed.test'};
 const nativeFetch=globalThis.fetch;
-globalThis.fetch=async url=>String(url).includes('api.github.com')?Response.json({sha:'a'.repeat(40)}):new Response('same');
+globalThis.fetch=async url=>String(url).includes('github.com')?new Response('0040'+'a'.repeat(40)+' refs/heads/main\n'):new Response('same');
 const wrapperResponse=await worker.fetch(new Request('https://wrapper.test/'),env);
 globalThis.fetch=nativeFetch;
 const wrapperBody=await wrapperResponse.text(), wrapperHeaders=Object.fromEntries(wrapperResponse.headers);

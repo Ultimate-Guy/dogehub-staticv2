@@ -1,9 +1,7 @@
 // Configure CDN_URL and ALLOWED_EMBED_ORIGIN as Worker secrets. Browser-visible
 // frame URLs and headers are not secret. This Worker has no embedded credentials.
 const CDN = 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
-const COMMITS = 'https://api.github.com/repos/Ultimate-Guy/dogehub-staticv2/commits/main';
-const CACHE_KEY = 'https://dogehub-release-cache.invalid/verified-main';
-const TTL_MS = 60_000;
+const REFS = 'https://github.com/Ultimate-Guy/dogehub-staticv2/info/refs?service=git-upload-pack';
 
 // Only the launcher iframe can request a fixed about:blank shell, and only
 // while the browser reports an active user gesture. It cannot choose a URL.
@@ -63,20 +61,15 @@ async function checkedFetch(url, options = {}) {
 }
 
 async function verifiedRelease() {
-  const cache = globalThis.caches?.default;
-  let stored = null;
   try {
-    const response = await cache?.match(CACHE_KEY);
-    if (response) {
-      const record = await response.json();
-      if (/^[a-f0-9]{40}$/.test(record.sha) && Number.isFinite(record.time) && record.time <= Date.now()) stored = record;
-    }
-  } catch { /* Cache is optional. */ }
-  if (stored && Date.now() - stored.time < TTL_MS) return stored.sha;
-  try {
-    const commitResponse = await checkedFetch(COMMITS, {headers:{'User-Agent':'DogeHub-release-check','Accept':'application/vnd.github+json'}});
-    const {sha} = await commitResponse.json();
-    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('invalid release SHA');
+    // The public Git ref advertisement is revalidated on every opening; no
+    // prior browser profile or per-edge SHA cache can hide a new main commit.
+    const refs = await checkedFetch(REFS, {headers:{'User-Agent':'DogeHub-release-check','Cache-Control':'no-cache'}});
+    const text = await refs.text();
+    if (text.length > 1_000_000) throw new Error('ref advertisement too large');
+    const matches = [...text.matchAll(/([a-f0-9]{40}) refs\/heads\/main(?:\x00|\n|$)/g)];
+    if (matches.length !== 1) throw new Error('invalid main ref');
+    const sha = matches[0][1];
     const keyed = new URL(CDN); keyed.searchParams.set('cosmic_release', sha);
     const immutable = CDN.replace('@main/', '@' + sha + '/');
     const [main, pinned] = await Promise.all([checkedFetch(keyed.href), checkedFetch(immutable)]);
@@ -84,7 +77,6 @@ async function verifiedRelease() {
     if (!a.byteLength || a.byteLength > 2_000_000 || a.byteLength !== b.byteLength) throw new Error('release size mismatch');
     const one = new Uint8Array(a), two = new Uint8Array(b);
     if (one.some((value, index) => value !== two[index])) throw new Error('release bytes mismatch');
-    try { await cache?.put(CACHE_KEY, new Response(JSON.stringify({sha,time:Date.now()}), {headers:{'Cache-Control':'public, max-age=86400','Content-Type':'application/json'}})); } catch { /* Verification itself succeeded. */ }
     return sha;
   } catch {
     // An old SHA on an @main URL is not a pin: never claim it still matches.
