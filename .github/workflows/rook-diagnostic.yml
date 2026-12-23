@@ -275,4 +275,9 @@ jobs:
       - run: node scripts/release-worker-live.mjs
       - env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: node scripts/blank-handoff-test.mjs
+        run: |
+          node scripts/blank-handoff-test.mjs > "$RUNNER_TEMP/blank.log" 2>&1 || {
+            python3 -c 'import pathlib,os; s=pathlib.Path(os.environ["RUNNER_TEMP"],"blank.log").read_text(); print("::error title=Blank handoff::"+s.replace("%","%25").replace("\n","%0A").replace("\r","%0D")[-12000:])'
+            exit 1
+          }
+          cat "$RUNNER_TEMP/blank.log"
