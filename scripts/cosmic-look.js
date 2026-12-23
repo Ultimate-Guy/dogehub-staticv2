@@ -54,12 +54,12 @@
 
   // Explicit, user-activated handoff to the wrapper. No proxied page can
   // choose the destination; the wrapper creates only its own launcher shell.
-  let blankPanel;
+  let blankPanel, blankHandler;
   window.addEventListener('click', event => {
     if (!event.target?.closest) return;
     const setting = event.target.closest('span,button');
     if (!setting || norm(setting.textContent) !== 'settings') return;
-    if (blankPanel?.isConnected) { blankPanel.remove(); return; }
+    if (blankPanel?.isConnected) { blankPanel.remove(); window.removeEventListener('click', blankHandler, true); return; }
     blankPanel = document.createElement('section');
     blankPanel.id = 'cosmic-blank-settings';
     blankPanel.setAttribute('aria-label', 'Additional settings');
@@ -72,7 +72,7 @@
     status.setAttribute('role', 'status');
     status.style.cssText = 'margin:8px 0 0;line-height:1.4';
     status.textContent = 'Opens a new tab. Your settings stay unchanged.';
-    window.addEventListener('click', click => {
+    blankHandler = click => {
       if (click.target !== button || !click.isTrusted || window.parent === window) return;
       let origin;
       try {
@@ -92,7 +92,8 @@
         window.removeEventListener('message', handler);
         if (!done) status.textContent = 'The wrapper did not open a tab. It may need an update or your browser may block popups.';
       }, 2500);
-    }, true);
+    };
+    window.addEventListener('click', blankHandler, true);
     blankPanel.append(button, status);
     document.body.appendChild(blankPanel);
   }, true);

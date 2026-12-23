@@ -26,7 +26,7 @@ try {
  await frame.getByText('Settings',{exact:true}).first().evaluate(el=>el.click());
  const button=frame.getByRole('button',{name:'Open in about:blank'});try {await button.waitFor({state:'visible',timeout:10000});} catch(e) {console.error('UI diagnostic',JSON.stringify(await frame.evaluate(()=>({look:window.__COSMIC_LOOK__,candidate:document.documentElement.textContent.includes('Additional settings'),clicks:window.__testClicks,panel:document.getElementById('cosmic-blank-settings')?.outerHTML,items:[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()==='Settings').map(e=>e.outerHTML)}))));throw e}
  const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const popup=await popupPromise;
- assert.equal(popup.url(),'about:blank');
+ await popup.waitForURL('about:blank',{timeout:10000});assert.equal(popup.url(),'about:blank');
  await frame.getByRole('status').getByText('Opened in a new tab.').waitFor({timeout:5000});
  const child=popup.locator('iframe[title="App"]');await child.waitFor();
  assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation');
