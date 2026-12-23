@@ -18,7 +18,8 @@ try {
  await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
  await context.route(wrapper,r=>r.fulfill({status:200,headers,body}));
  await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
- await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:true,entry:true},e.origin)})</script>`}));
+ let signedIn=true;
+ await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${signedIn},entry:${signedIn}},e.origin)})</script>`}));
  const page=await context.newPage();await page.goto('https://parent.test/');
  let frame;for(let i=0;i<300&&!frame;i++){frame=page.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!frame)await page.waitForTimeout(100)}assert.ok(frame);
  await frame.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
@@ -34,6 +35,11 @@ try {
  let embedded;for(let i=0;i<200&&!embedded;i++){embedded=popup.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!embedded)await popup.waitForTimeout(100)}assert.ok(embedded,'popup launcher should load');
  await embedded.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
  assert.equal(await popup.evaluate(()=>window.opener===null),true);
+ signedIn=false;
+ const secondPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const second=await secondPromise;await second.waitForURL('about:blank',{timeout:10000});
+ let signedOutFrame;for(let i=0;i<200&&!signedOutFrame;i++){signedOutFrame=second.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!signedOutFrame)await second.waitForTimeout(100)}assert.ok(signedOutFrame);
+ const login=signedOutFrame.locator('#cg-continue');await login.waitFor({state:'visible',timeout:15000});
+ const loginUrl=new URL(await login.getAttribute('href'));assert.equal(loginUrl.searchParams.get('return'),wrapper,'signed-out popup must return to the exact Worker root');
  console.log('PASS: user-activated Settings handoff opens sandboxed about:blank launcher with fixture sign-in');
  await context.close();
 } finally {await browser.close()}
