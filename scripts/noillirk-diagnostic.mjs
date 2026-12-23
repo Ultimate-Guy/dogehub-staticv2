@@ -25,15 +25,21 @@ try {
         embed=await open();const input=embed.getByPlaceholder('Search Google or type URL',{exact:true});started=Date.now();await input.fill(target);await input.press('Enter');
         for(let i=0;i<450&&!game;i++){game=page.frames().find(f=>f.url().startsWith(cdn+'sj2-route/')||f.url().startsWith(cdn+'q/r/'));if(!game)await page.waitForTimeout(100)}assert.ok(game,'no engine frame');
       }
-      await page.waitForTimeout(15000);
-      const before=await inspect(game);let interaction='not attempted';const began=Date.now();
+      await page.waitForTimeout(10000);
+      const consent=game.getByRole('button',{name:'Consent',exact:true}).first();
+      if(await consent.isVisible().catch(()=>false)) await consent.click({timeout:5000}).catch(()=>{});
+      const begin=game.getByRole('button',{name:/BEGIN ASCENT/i}).first();
+      await begin.waitFor({state:'visible',timeout:15000});
+      const beginAt=Date.now();await begin.click({timeout:10000});
       const textInput=game.locator('input:not([type=hidden]),textarea').filter({visible:true}).first();
       const climb=game.getByRole('button',{name:/^climb$/i}).first();
-      if(await textInput.count() && await climb.count()){
-        await textInput.fill('smile',{timeout:8000});await climb.click({timeout:10000});await page.waitForTimeout(5000);interaction='filled and clicked';
-      }
+      await textInput.waitFor({state:'visible',timeout:25000});
+      await climb.waitFor({state:'visible',timeout:10000});
+      const before=await inspect(game);let interaction='not attempted';const began=Date.now();
+      await textInput.fill('smile',{timeout:8000});await climb.click({timeout:10000});
+      await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);
-      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:began-started,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',before,after,issues,failures})}`);
+      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',before,after,issues,failures})}`);
     }catch(e){console.log(`::warning title=Noillirk ${mode} diagnostic::${String(e.message).replace(/\n/g,' ').slice(0,300)}; errors=${JSON.stringify(issues)}; failures=${JSON.stringify(failures)}`)}
     finally {await context.close()}
   }
