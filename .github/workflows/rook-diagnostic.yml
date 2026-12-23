@@ -71,6 +71,7 @@ jobs:
           DOGEHUB_TEST_ENGINE: ${{ matrix.engine }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
           DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
+          DOGEHUB_LAUNCHER_TEST_FILE: ../dogehub/chunks/DBPK3IxI.js
           DOGEHUB_TEST_COMMIT: ${{ inputs.test_main && 'main' || github.sha }}
         run: |
           node --input-type=module -e '
@@ -104,21 +105,33 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
-          node ../../workers/private-frame/worker.test.mjs
-          node ../../workers/private-frame/browser.test.mjs
-          node ../../workers/private-frame/return.test.mjs
-          npm run test:gate
-          node test/startup-recovery.mjs
-          node test/settings-visibility.mjs
-          node ../../scripts/build-sj2.mjs --check
-          node test/ultraviolet-version.mjs
-          node test/ultraviolet-custom.mjs
-          TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
-          TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
-          node test/scramjet2-launcher-custom.mjs
-          TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
-          npm run test:local
-          npm run test:legacy
+          run_test() {
+            printf '%s\n' "Running $*"
+            if "$@" > "$RUNNER_TEMP/dogehub-local-test.log" 2>&1; then
+              cat "$RUNNER_TEMP/dogehub-local-test.log"
+            else
+              tail -n 25 "$RUNNER_TEMP/dogehub-local-test.log" | while IFS= read -r line; do echo "::error::$line"; done
+              return 1
+            fi
+          }
+          run_test node ../../workers/private-frame/worker.test.mjs
+          run_test node ../../workers/private-frame/browser.test.mjs
+          run_test node ../../workers/private-frame/return.test.mjs
+          run_test npm run test:gate
+          run_test node test/startup-recovery.mjs
+          run_test node test/settings-visibility.mjs
+          run_test node ../../scripts/build-sj2.mjs --check
+          run_test python3 ../../scripts/build-index-svg.py --check
+          run_test node test/ultraviolet-version.mjs
+          run_test node test/ultraviolet-custom.mjs
+          run_test git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          run_test node test/stale-profile.mjs
+          run_test env TEST_STALE_ASSET=1 TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
+          run_test env TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
+          run_test node test/scramjet2-launcher-custom.mjs
+          run_test env TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
+          run_test npm run test:local
+          run_test npm run test:legacy
 
   experimental-rook:
     name: Experimental 2.1.0 real Rook smoke
@@ -162,3 +175,45 @@ jobs:
           FRAME_PROBE_URL: https://cosmicpr-xy.v75.workers.dev/
           EXPECTED_INDEX_REF: FETCH_HEAD
         run: node scripts/live-wrapper-diagnostic.mjs
+
+  release-query-bytes:
+    name: Verify release-keyed main assets
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch current main and compare release-keyed responses
+        run: |
+          git fetch --no-tags origin main
+          RELEASE_SHA=$(git rev-parse FETCH_HEAD) python3 scripts/check-release-query.py
+
+  poki-auto-probe:
+    name: Automatic Poki route diagnostic
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Check Automatic mode against real Rook
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/poki-auto-diagnostic.mjs
+      - name: Test a simulated cached pre-Automatic launcher
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          git show 4072b6b602e2c7b9569862219080f92d26bb417c:chunks/DBPK3IxI.js > "$RUNNER_TEMP/stale-launcher.js"
+          STALE_LAUNCHER_FILE="$RUNNER_TEMP/stale-launcher.js" node scripts/poki-auto-diagnostic.mjs

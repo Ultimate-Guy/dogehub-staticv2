@@ -46,6 +46,19 @@ try {
       console.log(`::notice title=${label}: appearance::${JSON.stringify(appearance)}`);
       assert.ok(responseInfo?.same,'Live CDN response differs from checked out main');
       assert.ok(appearance.look && appearance.cosmicLogo && !appearance.visibleGames,'Live CDN page did not display the expected Cosmic appearance');
+      // Inspect the settings module as actually delivered to this fresh browser.
+      // This does not prove what an existing profile has cached.
+      const settingsBytes=await frame.evaluate(async()=>{
+        const r=await fetch('./chunks/fcuaFGHF.js');
+        if(!r.ok) throw new Error(`settings module returned ${r.status}`);
+        return Array.from(new Uint8Array(await r.arrayBuffer()));
+      });
+      const settingsHash=createHash('sha256').update(Buffer.from(settingsBytes)).digest('hex');
+      const expectedSettings=createHash('sha256').update(execFileSync('git',['show',`${process.env.EXPECTED_INDEX_REF || 'HEAD'}:chunks/fcuaFGHF.js`])).digest('hex');
+      const settingsSource=Buffer.from(settingsBytes).toString('utf8');
+      console.log(`::notice title=${label}: settings module::${JSON.stringify({sha256:settingsHash,matchesMain:settingsHash===expectedSettings,blankDefaultLogic:settingsSource.includes("b['wServer']!=='wss://rook.hciledcloud.com/sync/'?b['wServer']:''")})}`);
+      assert.equal(settingsHash,expectedSettings,'Live settings module differs from main');
+      assert.ok(settingsSource.includes("b['wServer']!=='wss://rook.hciledcloud.com/sync/'?b['wServer']:''"),'Current blank-default logic is missing');
     } catch(error) {failed=true;console.log(`::error title=${label} diagnostic::${String(error.message).replace(/\n/g,' ').slice(0,500)}`);}
     finally {await context.close();}
   }

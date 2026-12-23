@@ -1,7 +1,7 @@
 // All hosts are intercepted fixtures. Verifies browser CSP enforcement only.
 import assert from 'node:assert/strict';
 import {chromium} from '../../experiments/scramjet-2/node_modules/playwright-core/index.mjs';
-import worker from './worker.mjs';
+import worker from './release-worker.mjs';
 const env={CDN_URL:'https://content.test/page',ALLOWED_EMBED_ORIGIN:'https://allowed.test'};
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH || undefined,headless:true,args:['--no-sandbox']});
 try {

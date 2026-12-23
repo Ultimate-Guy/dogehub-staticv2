@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from '../../experiments/scramjet-2/node_modules/playwright-core/index.mjs';
-import worker from './worker.mjs';
+import worker from './release-worker.mjs';
 const svg=await readFile(new URL('../../index.svg',import.meta.url),'utf8');
 const launcher='https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
 const wrapper='https://wrapper.test/';

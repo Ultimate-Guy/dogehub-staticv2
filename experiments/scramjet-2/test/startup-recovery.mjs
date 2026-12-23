@@ -18,7 +18,7 @@ try {
       const url=route.request().url();
       if(url===base+'index.svg') return route.fulfill({contentType:'image/svg+xml',body:svg});
       if(url===pages) return route.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:true,entry:true},e.origin)})</script>`});
-      if(url===base+'UqXob4bh.js') {
+      if(url.startsWith(base+'UqXob4bh.js?cosmic_asset=')) {
         calls++;
         if(mode==='failed-module' && calls===1) return route.fulfill({status:503,contentType:'text/plain',body:'unavailable'});
         return route.fulfill({contentType:'text/javascript',body:mode==='no-mount'?'window.__engineStarted=true;':"const el=document.createElement('div');el.id='engine-fixture';el.textContent='App ready';document.getElementById('root').appendChild(el);"});

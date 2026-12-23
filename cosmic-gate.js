@@ -163,11 +163,28 @@
     startupTimer = setTimeout(failed, 20000);
     try { await seedWisp(); } catch (_) { /* Existing engine defaults remain available. */ }
     if (settled) return;
+    // Map every launcher module to its content key before the first module
+    // loads. URL-relative imports still share one instance (including cycles).
+    // The SVG's own query string does not propagate to its subresources.
+    const versions = window.__COSMIC_ASSET_VERSIONS__ || {};
+    const imports = {};
+    for (const [name, digest] of Object.entries(versions)) {
+      if (!/^(?:UqXob4bh\.js|chunks\/[A-Za-z0-9_-]+\.js|sj2\/adapter\.js)$/.test(name) ||
+          !/^[a-f0-9]{64}$/.test(digest)) continue;
+      const plain = new URL('./' + name, location.href);
+      const versioned = new URL(plain);
+      versioned.searchParams.set('cosmic_asset', digest);
+      imports[plain.href] = versioned.href;
+    }
+    const map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports });
+    document.head.appendChild(map);
     const entry = document.createElement('script');
     entry.type = 'module';
     entry.setAttribute('crossorigin', '');
     entry.addEventListener('error', failed, { once: true });
-    entry.src = './UqXob4bh.js';
+    entry.src = imports[new URL('./UqXob4bh.js', location.href).href] || './UqXob4bh.js';
     document.body.appendChild(entry);
     complete();
   }
