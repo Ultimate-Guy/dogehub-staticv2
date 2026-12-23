@@ -12,8 +12,7 @@ async function inspect(frame){
 try {
   for(const mode of ['direct','scr','uv','auto']) {
     const context=await browser.newContext({viewport:{width:1366,height:768}});const page=await context.newPage();
-    const failures=[];const issues=[];const net=[];const sockets=[];const api=[];let source='';
-    page.on('response',async r=>{if(source || r.request().resourceType()!=='script')return;try{const text=await r.text();const i=text.indexOf('/api/noillirk/answer');if(i>=0)source=text.slice(Math.max(0,i-1400),i+800).replace(/\s+/g,' ').slice(0,2200)}catch{}});
+    const failures=[];const issues=[];const net=[];const sockets=[];const api=[];
     page.on('response',async r=>{let u;try{u=decodeURIComponent(r.url())}catch{u=r.url()}if(u.includes('playdaily.org/api/noillirk')){let kind='';try{const text=await r.text();kind=/challenge-platform|just a moment|cloudflare/i.test(text)?'challenge':text.trim().startsWith('{')?'json':text.trim().startsWith('<')?'html':'other'}catch{}api.push({path:u.match(/api\/noillirk\/[a-z-]+/)?.[0],status:r.status(),kind})}});
     const safe=u=>{try{const x=new URL(u);return {host:x.host,path:x.pathname.slice(0,120)}}catch{return {host:'invalid'}}};
     page.on('requestfailed',r=>{if(failures.length<25)failures.push({where:safe(r.url()),kind:r.resourceType(),error:r.failure()?.errorText})});
@@ -50,9 +49,9 @@ try {
       interaction='typed and activated Climb';
       const after=await inspect(game);
       if(process.env.TEST_ALLOW_FORMS==='1') assert.ok(!after.inputs.some(i=>i.visible),'Climb did not advance after the answer');
-      const clickDetails=await game.evaluate(()=>({clicks:window.__probeClicks,input:document.querySelector('input:not([type=hidden]),textarea')?.outerHTML,button:[...document.querySelectorAll('button')].find(x=>x.textContent.trim().toLowerCase()==='climb')?.outerHTML}));
+      const clickDetails=await game.evaluate(()=>({clicks:window.__probeClicks}));
       console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,timeToResultMs,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',advanced:!after.inputs.length,issues})}`);
-      console.log(`::notice title=Noillirk click ${mode}::${JSON.stringify({clickDetails,source})}`);
+      console.log(`::notice title=Noillirk click ${mode}::${JSON.stringify({clickDetails})}`);
       console.log(`::notice title=Noillirk network ${mode}::${JSON.stringify({api,failures:failures.slice(0,6),net:net.slice(-3),sockets})}`);
     }catch(e){console.log(`::warning title=Noillirk ${mode} diagnostic::${String(e.message).replace(/\n/g,' ').slice(0,300)}; errors=${JSON.stringify(issues)}; failures=${JSON.stringify(failures)}`);if(process.env.TEST_ALLOW_FORMS==='1')process.exitCode=1}
     finally {await context.close()}
