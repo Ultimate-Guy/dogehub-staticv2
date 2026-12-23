@@ -1,25 +1,32 @@
 import assert from 'node:assert/strict';
 import worker from './release-worker.mjs';
-const env = { CDN_URL:'https://cdn.test/path?a=1&b=2', ALLOWED_EMBED_ORIGIN:'https://parent.test' };
+const sha = 'a'.repeat(40), sha2='b'.repeat(40);
+const env = { CDN_URL:'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg', ALLOWED_EMBED_ORIGIN:'https://parent.test' };
 const req=(method='GET')=>new Request('https://worker.test/',{method});
-const result=await worker.fetch(req(),env);
-assert.equal(result.status,200);
-const csp=result.headers.get('content-security-policy');
-assert.ok(csp.includes('frame-ancestors https://parent.test;'));
-assert.ok(csp.includes('frame-src https://cdn.test;'));
-assert.equal(result.headers.get('x-frame-options'),null);
-assert.equal(result.headers.get('cache-control'),'no-store');
-const html=await result.text();
-assert.match(html,/src="https:\/\/cdn\.test\/path\?a=1&amp;b=2&amp;cosmic_release=1965124320f6088bd3ecc770ac8fe7a466c172b2&amp;cosmic_wrapper_return=https%3A%2F%2Fworker\.test%2F"/);
+let version=sha, mismatch=false, unavailable=false, fetches=0;
+globalThis.fetch=async input=>{
+  fetches++;
+  if(unavailable) throw new Error('offline');
+  const url=String(input);
+  if(url.startsWith('https://github.com/')) return new Response('0040'+version+' refs/heads/main\n');
+  if(url.includes('@main/')) return new Response('launcher');
+  if(url.includes('@'+version+'/')) return new Response(mismatch?'wrong':'launcher');
+  throw new Error('unexpected fetch');
+};
+let result=await worker.fetch(req(),env);
+assert.equal(result.status,200);const csp=result.headers.get('content-security-policy');
+assert.ok(csp.includes("frame-ancestors 'self' https://parent.test;"));
+assert.ok(csp.includes("frame-src 'self' https://cdn.jsdelivr.net;"));
+assert.equal(result.headers.get('x-frame-options'),null);assert.equal(result.headers.get('cache-control'),'no-store');
+let html=await result.text();assert.ok(html.includes('cosmic_release='+sha+'&amp;cosmic_wrapper_return=https%3A%2F%2Fworker.test%2F'));
+assert.match(html,/sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"/);
+assert.doesNotMatch(html,/allow-popups|allow-top-navigation(?:[ "])/);
 assert.equal(result.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
-assert.equal((await worker.fetch(req('HEAD'),env)).status,200);
+assert.equal(fetches,3);assert.equal((await worker.fetch(req('HEAD'),env)).status,200);assert.equal(fetches,6,'each reopening checks the live ref and bytes');
 assert.equal((await worker.fetch(req('POST'),env)).status,405);
-for (const invalid of [
-  {}, {...env, CDN_URL:'javascript:alert(1)'}, {...env, CDN_URL:'https://name:pw@cdn.test/'},
-  {...env, ALLOWED_EMBED_ORIGIN:'https://parent.test/a'},
-  {...env, ALLOWED_EMBED_ORIGIN:'https://parent.test/?x=1'},
-  {...env, ALLOWED_EMBED_ORIGIN:'https://name:pw@parent.test/'},
-  {...env, ALLOWED_EMBED_ORIGIN:'https://parent.test/;frame-ancestors *'},
-  {...env, ALLOWED_EMBED_ORIGIN:'http://parent.test'}
-]) assert.equal((await worker.fetch(req(),invalid)).status,503);
-console.log('PASS: configuration validation, embedding policy, escaping, methods, and no-store');
+version=sha2;mismatch=true;
+result=await worker.fetch(req(),env);assert.equal(result.status,503,'mismatch must not serve an unverified release');
+mismatch=false;result=await worker.fetch(req(),env);assert.ok((await result.text()).includes('cosmic_release='+sha2),'verified new main is automatic');
+unavailable=true;assert.equal((await worker.fetch(req(),env)).status,503,'no unverified fallback');unavailable=false;
+for (const invalid of [{}, {...env, CDN_URL:'javascript:alert(1)'}, {...env, CDN_URL:'https://cdn.test/index.svg'}, {...env, ALLOWED_EMBED_ORIGIN:'https://parent.test/a'}, {...env, ALLOWED_EMBED_ORIGIN:'https://parent.test/?x=1'}, {...env, ALLOWED_EMBED_ORIGIN:'https://name:pw@parent.test/'}, {...env, ALLOWED_EMBED_ORIGIN:'http://parent.test'}]) assert.equal((await worker.fetch(req(),invalid)).status,503);
+console.log('PASS: automatic verified release, mismatch failure, configuration, embedding policy and methods');

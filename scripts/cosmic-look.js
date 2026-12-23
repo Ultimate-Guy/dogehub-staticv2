@@ -52,6 +52,52 @@
     if (event.target && event.target.closest && event.target.closest('a[href]')) event.preventDefault();
   }, true);
 
+  // Explicit, user-activated handoff to the wrapper. No proxied page can
+  // choose the destination; the wrapper creates only its own launcher shell.
+  let blankPanel, blankHandler;
+  window.addEventListener('click', event => {
+    if (!event.target?.closest) return;
+    const setting = event.target.closest('span,button');
+    if (!setting || norm(setting.textContent) !== 'settings') return;
+    if (blankPanel?.isConnected) { blankPanel.remove(); window.removeEventListener('click', blankHandler, true); return; }
+    blankPanel = document.createElement('section');
+    blankPanel.id = 'cosmic-blank-settings';
+    blankPanel.setAttribute('aria-label', 'Additional settings');
+    blankPanel.style.cssText = 'position:fixed;top:48px;right:12px;z-index:2147483000;padding:14px;border:1px solid #407fc0;border-radius:9px;background:#061638;color:#edf5ff;box-shadow:0 8px 24px #0009;font:14px system-ui;max-width:280px';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Open in about:blank';
+    button.style.cssText = 'cursor:pointer;padding:8px 12px;border:1px solid #67a6e8;border-radius:6px;background:#103c70;color:white;font:inherit';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.style.cssText = 'margin:8px 0 0;line-height:1.4';
+    status.textContent = 'Opens a new tab. Your settings stay unchanged.';
+    blankHandler = click => {
+      if (click.target !== button || !click.isTrusted || window.parent === window) return;
+      let origin;
+      try {
+        const hinted = new URL(new URL(location.href).searchParams.get('cosmic_wrapper_return'));
+        origin = new URL(document.referrer).origin;
+        if (hinted.origin !== origin || hinted.pathname !== '/' || hinted.search || hinted.hash) throw new Error('untrusted wrapper');
+      } catch (_) { status.textContent = 'Open this app from Cosmic to use this option.'; return; }
+      let done = false;
+      const handler = message => {
+        if (message.source !== window.parent || message.origin !== origin || message.data?.type !== 'dogehub-open-blank-result') return;
+        done = true; window.removeEventListener('message', handler);
+        status.textContent = message.data.opened ? 'Opened in a new tab.' : 'Your browser blocked the new tab. Allow popups and try again.';
+      };
+      window.addEventListener('message', handler);
+      window.parent.postMessage({type:'dogehub-open-blank'}, origin);
+      setTimeout(() => {
+        window.removeEventListener('message', handler);
+        if (!done) status.textContent = 'The wrapper did not open a tab. It may need an update or your browser may block popups.';
+      }, 2500);
+    };
+    window.addEventListener('click', blankHandler, true);
+    blankPanel.append(button, status);
+    document.body.appendChild(blankPanel);
+  }, true);
+
   // Hide the item that holds a label, but not a larger container that holds other items.
   function hideLabelItem(el, label) {
     let target = el;
@@ -110,7 +156,7 @@
       if (!inner) hideLabelItem(el, 'Games');
     }
     for (const el of document.body.querySelectorAll('*')) {
-      if (el.children.length !== 0 || el.hasAttribute(HIDE_ATTR)) continue;
+      if (el.closest('#cosmic-blank-settings') || el.children.length !== 0 || el.hasAttribute(HIDE_ATTR)) continue;
       const text = norm(el.textContent);
       // Games is an exact match, so Cosmic's "← Games" back button is kept.
       if (text === 'games') { hideLabelItem(el, el.textContent.trim()); continue; }
@@ -119,7 +165,7 @@
     }
     // Bottom bar: any fixed-position bar at the bottom that carries these labels.
     for (const el of document.body.querySelectorAll('div,footer,nav,section,aside')) {
-      if (el.hasAttribute(HIDE_ATTR)) continue;
+      if (el.id === 'cosmic-blank-settings' || el.closest('#cosmic-blank-settings') || el.hasAttribute(HIDE_ATTR)) continue;
       const cs = getComputedStyle(el);
       if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
       const text = norm(el.textContent);

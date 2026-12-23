@@ -218,3 +218,71 @@ jobs:
           git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
           git show 4072b6b602e2c7b9569862219080f92d26bb417c:chunks/DBPK3IxI.js > "$RUNNER_TEMP/stale-launcher.js"
           STALE_LAUNCHER_FILE="$RUNNER_TEMP/stale-launcher.js" node scripts/poki-auto-diagnostic.mjs
+
+  noillirk-probe:
+    name: Noillirk interaction diagnostic
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Compare direct and engine interactions
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/noillirk-diagnostic.mjs
+      - name: Compare with forms permitted in test wrapper
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_ALLOW_FORMS: '1'
+        run: node scripts/noillirk-diagnostic.mjs
+
+  settings-probe:
+    name: Settings DOM diagnostic
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/settings-diagnostic.mjs
+
+  blank-handoff:
+    name: About blank handoff and release verification
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - run: node workers/private-frame/worker.test.mjs
+      - run: node scripts/release-worker-live.mjs
+      - env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node scripts/blank-handoff-test.mjs > "$RUNNER_TEMP/blank.log" 2>&1 || {
+            python3 -c 'import pathlib,os; s=pathlib.Path(os.environ["RUNNER_TEMP"],"blank.log").read_text(); print("::error title=Blank handoff::"+s.replace("%","%25").replace("\n","%0A").replace("\r","%0D")[-12000:])'
+            exit 1
+          }
+          cat "$RUNNER_TEMP/blank.log"
