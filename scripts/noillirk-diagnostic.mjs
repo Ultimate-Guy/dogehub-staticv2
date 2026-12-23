@@ -12,7 +12,8 @@ async function inspect(frame){
 try {
   for(const mode of ['direct','scr','uv','auto']) {
     const context=await browser.newContext({viewport:{width:1366,height:768}});const page=await context.newPage();
-    const failures=[];const issues=[];const net=[];const sockets=[];
+    const failures=[];const issues=[];const net=[];const sockets=[];const api=[];
+    page.on('response',async r=>{let u;try{u=decodeURIComponent(r.url())}catch{u=r.url()}if(u.includes('playdaily.org/api/noillirk')){let kind='';try{const text=await r.text();kind=/challenge-platform|just a moment|cloudflare/i.test(text)?'challenge':text.trim().startsWith('{')?'json':text.trim().startsWith('<')?'html':'other'}catch{}api.push({path:u.match(/api\/noillirk\/[a-z-]+/)?.[0],status:r.status(),kind})}});
     const safe=u=>{try{const x=new URL(u);return {host:x.host,path:x.pathname.slice(0,120)}}catch{return {host:'invalid'}}};
     page.on('requestfailed',r=>{if(failures.length<25)failures.push({where:safe(r.url()),kind:r.resourceType(),error:r.failure()?.errorText})});
     page.on('request',r=>{if(['xhr','fetch','websocket'].includes(r.resourceType())&&net.length<80)net.push({method:r.method(),where:safe(r.url()),kind:r.resourceType()})});
@@ -44,7 +45,7 @@ try {
       await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);
       console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',advanced:!after.inputs.length,issues})}`);
-      console.log(`::notice title=Noillirk network ${mode}::${JSON.stringify({failures:failures.slice(0,12),net:net.slice(-15),sockets})}`);
+      console.log(`::notice title=Noillirk network ${mode}::${JSON.stringify({api,failures:failures.slice(0,6),net:net.slice(-3),sockets})}`);
     }catch(e){console.log(`::warning title=Noillirk ${mode} diagnostic::${String(e.message).replace(/\n/g,' ').slice(0,300)}; errors=${JSON.stringify(issues)}; failures=${JSON.stringify(failures)}`)}
     finally {await context.close()}
   }
