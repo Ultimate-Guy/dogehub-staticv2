@@ -12,7 +12,11 @@ async function inspect(frame){
 try {
   for(const mode of ['direct','scr','uv','auto']) {
     const context=await browser.newContext({viewport:{width:1366,height:768}});const page=await context.newPage();
-    const failures=[];const issues=[];
+    const failures=[];const issues=[];const net=[];const sockets=[];
+    const safe=u=>{try{const x=new URL(u);return {host:x.host,path:x.pathname.slice(0,120)}}catch{return {host:'invalid'}}};
+    page.on('requestfailed',r=>{if(failures.length<25)failures.push({where:safe(r.url()),kind:r.resourceType(),error:r.failure()?.errorText})});
+    page.on('request',r=>{if(['xhr','fetch','websocket'].includes(r.resourceType())&&net.length<80)net.push({method:r.method(),where:safe(r.url()),kind:r.resourceType()})});
+    page.on('websocket',w=>{const a={where:safe(w.url()),errors:[],closed:false,sent:0,received:0};sockets.push(a);w.on('socketerror',e=>a.errors.push(String(e).slice(0,160)));w.on('close',()=>a.closed=true);w.on('framesent',()=>a.sent++);w.on('framereceived',()=>a.received++)});
     page.on('pageerror',e=>{if(issues.length<12)issues.push(e.name+': '+e.message.slice(0,100).replace(/https?:\/\/\S+/g,'[url]'))});
     page.on('response',r=>{if(r.status()>=500 && failures.length<12)failures.push({status:r.status(),kind:r.request().resourceType()})});
     let game,started=Date.now();
@@ -39,7 +43,7 @@ try {
       await textInput.fill('smile',{timeout:8000});await climb.click({timeout:10000});
       await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);
-      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',before,after,issues,failures})}`);
+      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',before,after,issues,failures,net,sockets})}`);
     }catch(e){console.log(`::warning title=Noillirk ${mode} diagnostic::${String(e.message).replace(/\n/g,' ').slice(0,300)}; errors=${JSON.stringify(issues)}; failures=${JSON.stringify(failures)}`)}
     finally {await context.close()}
   }
