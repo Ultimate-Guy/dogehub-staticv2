@@ -42,10 +42,10 @@ try {
       await textInput.waitFor({state:'visible',timeout:25000});
       await climb.waitFor({state:'visible',timeout:10000});
       const before=await inspect(game);let interaction='not attempted';const began=Date.now();
-      await game.evaluate(()=>{window.__probeClicks=[];document.addEventListener('click',e=>{if((e.target?.textContent||'').trim()==='CLIMB')window.__probeClicks.push({trusted:e.isTrusted,tag:e.target.tagName,prevented:e.defaultPrevented})},true)});
-      await textInput.pressSequentially('smile',{delay:50,timeout:8000});const entered=await textInput.inputValue();assert.equal(entered,'smile');await climb.click({timeout:10000});
+      await game.evaluate(()=>{window.__probeClicks=[];document.addEventListener('click',e=>{if((e.target?.textContent||'').trim().toLowerCase()==='climb')window.__probeClicks.push({trusted:e.isTrusted,tag:e.target.tagName,prevented:e.defaultPrevented})},true)});
+      await textInput.pressSequentially('smile',{delay:50,timeout:8000});const entered=await textInput.inputValue();assert.equal(entered,'smile');await climb.focus();await page.keyboard.press('Enter');
       await page.waitForTimeout(5000);interaction='filled and clicked';
-      const after=await inspect(game);const clickDetails=await game.evaluate(()=>({clicks:window.__probeClicks,input:document.querySelector('input:not([type=hidden]),textarea')?.outerHTML,button:[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='CLIMB')?.outerHTML}));
+      const after=await inspect(game);const clickDetails=await game.evaluate(()=>({clicks:window.__probeClicks,input:document.querySelector('input:not([type=hidden]),textarea')?.outerHTML,button:[...document.querySelectorAll('button')].find(x=>x.textContent.trim().toLowerCase()==='climb')?.outerHTML}));
       console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',advanced:!after.inputs.length,issues})}`);
       console.log(`::notice title=Noillirk click ${mode}::${JSON.stringify({clickDetails,source})}`);
       console.log(`::notice title=Noillirk network ${mode}::${JSON.stringify({api,failures:failures.slice(0,6),net:net.slice(-3),sockets})}`);

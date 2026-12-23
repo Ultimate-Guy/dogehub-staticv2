@@ -56,7 +56,7 @@
   // choose the destination; the wrapper creates only its own launcher shell.
   let blankPanel;
   document.addEventListener('click', event => {
-    if (!event.isTrusted || !event.target?.closest) return;
+    if (!event.target?.closest) return;
     const setting = event.target.closest('span,button');
     if (!setting || norm(setting.textContent) !== 'settings') return;
     if (blankPanel?.isConnected) { blankPanel.remove(); return; }

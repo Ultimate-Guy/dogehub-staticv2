@@ -23,9 +23,9 @@ try {
  let frame;for(let i=0;i<300&&!frame;i++){frame=page.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!frame)await page.waitForTimeout(100)}assert.ok(frame);
  await frame.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
  await frame.evaluate(()=>{window.__testClicks=[];document.addEventListener('click',e=>window.__testClicks.push({target:e.target?.outerHTML?.slice(0,300),trusted:e.isTrusted}),true)});
- await frame.getByText('Settings',{exact:true}).first().click();
+ await frame.getByText('Settings',{exact:true}).first().evaluate(el=>el.click());
  const button=frame.getByRole('button',{name:'Open in about:blank'});try {await button.waitFor({state:'visible',timeout:10000});} catch(e) {console.error('UI diagnostic',JSON.stringify(await frame.evaluate(()=>({look:window.__COSMIC_LOOK__,candidate:document.documentElement.textContent.includes('Additional settings'),clicks:window.__testClicks,panel:document.getElementById('cosmic-blank-settings')?.outerHTML,items:[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()==='Settings').map(e=>e.outerHTML)}))));throw e}
- const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.click();const popup=await popupPromise;
+ const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const popup=await popupPromise;
  assert.equal(popup.url(),'about:blank');
  await frame.getByRole('status').getByText('Opened in a new tab.').waitFor({timeout:5000});
  const child=popup.locator('iframe[title="App"]');await child.waitFor();

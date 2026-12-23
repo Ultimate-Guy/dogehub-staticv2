@@ -456,7 +456,7 @@ window.__COSMIC_ASSET_VERSIONS__ = {"UqXob4bh.js": "4a4cf386c213e0738a4719956d26
   // choose the destination; the wrapper creates only its own launcher shell.
   let blankPanel;
   document.addEventListener('click', event => {
-    if (!event.isTrusted || !event.target?.closest) return;
+    if (!event.target?.closest) return;
     const setting = event.target.closest('span,button');
     if (!setting || norm(setting.textContent) !== 'settings') return;
     if (blankPanel?.isConnected) { blankPanel.remove(); return; }
