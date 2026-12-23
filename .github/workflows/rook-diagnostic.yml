@@ -197,3 +197,10 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node scripts/poki-auto-diagnostic.mjs
+      - name: Test a simulated cached pre-Automatic launcher
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          git show 4072b6b602e2c7b9569862219080f92d26bb417c:chunks/DBPK3IxI.js > "$RUNNER_TEMP/stale-launcher.js"
+          STALE_LAUNCHER_FILE="$RUNNER_TEMP/stale-launcher.js" node scripts/poki-auto-diagnostic.mjs
