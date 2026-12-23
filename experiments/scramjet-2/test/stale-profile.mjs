@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 import {server as wisp} from '@mercuryworkshop/wisp-js/server';
 const repo=resolve(new URL('../../../',import.meta.url).pathname);
 const old='4072b6b602e2c7b9569862219080f92d26bb417c';
-const oldFiles=new Map(['UqXob4bh.js','chunks/DBPK3IxI.js','chunks/fcuaFGHF.js','sj2/adapter.js'].map(p=>[p,execFileSync('git',['show',`${old}:${p}`],{cwd:repo})]));
+const oldFiles=new Map(['UqXob4bh.js','chunks/DBPK3IxI.js','chunks/fcuaFGHF.js','sj2/adapter.js'].map(p=>[p,execFileSync('git',['show',`${old}:${p}`],{cwd:repo,maxBuffer:16*1024*1024})]));
 const current=await readFile(resolve(repo,'index.svg'),'utf8');
 const gate='  const checkUrl = checkPageUrl();';
 assert.equal(current.split(gate).length,2);
