@@ -43,7 +43,8 @@ try {
       await textInput.fill('smile',{timeout:8000});await climb.click({timeout:10000});
       await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);
-      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',before,after,issues,failures,net,sockets})}`);
+      console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',advanced:!after.inputs.length,issues})}`);
+      console.log(`::notice title=Noillirk network ${mode}::${JSON.stringify({failures:failures.slice(0,12),net:net.slice(-15),sockets})}`);
     }catch(e){console.log(`::warning title=Noillirk ${mode} diagnostic::${String(e.message).replace(/\n/g,' ').slice(0,300)}; errors=${JSON.stringify(issues)}; failures=${JSON.stringify(failures)}`)}
     finally {await context.close()}
   }
