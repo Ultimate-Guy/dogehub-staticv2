@@ -18,26 +18,25 @@ if not re.fullmatch(r'[0-9a-f]{40}', sha):
     sys.exit('RELEASE_SHA must be a full lowercase 40-character Git commit SHA')
 subprocess.run(['git', 'cat-file', '-e', f'{sha}^{{commit}}'], check=True)
 base = 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/'
-# The SVG includes the branding script and CSS. The other files are key
-# independently cached runtime assets, not an exhaustive dependency graph.
-paths = ['index.svg', 'chunks/DBPK3IxI.js', 'chunks/fcuaFGHF.js',
-         'sj2/adapter.js', 'sw.js', 'sj2-route/sw.js']
+# Test the exact keys used by the gate import map, plus both Worker SVG
+# variants. The branding script and stylesheet are inline in the SVG.
+tracked = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', sha], text=True).splitlines()
+modules = [p for p in tracked if p == 'UqXob4bh.js' or p == 'sj2/adapter.js' or (p.startswith('chunks/') and p.endswith('.js'))]
+paths = [('index.svg', False), ('index.svg', True), *[(p, False) for p in modules]]
 failed = False
-for path in paths:
+for path, with_return in paths:
     expected = subprocess.check_output(['git', 'show', f'{sha}:{path}'])
-    query = {'cosmic_release': sha}
-    # Exercise the real wrapper's additional parameter without making it a
-    # trusted login destination or including any credentials.
-    if path == 'index.svg':
+    expected_digest = hashlib.sha256(expected).hexdigest()
+    query = {'cosmic_release': sha} if path == 'index.svg' else {'cosmic_asset': expected_digest}
+    if with_return:
         query['cosmic_wrapper_return'] = 'https://cosmicpr-xy.v75.workers.dev/'
     url = base + quote(path, safe='/') + '?' + urlencode(query)
     try:
         with urlopen(Request(url, headers={'User-Agent': 'DogeHub-release-verification/1'}), timeout=30) as response:
             body = response.read()
             digest = hashlib.sha256(body).hexdigest()
-            expected_digest = hashlib.sha256(expected).hexdigest()
             valid = response.status == 200 and digest == expected_digest
-            print(f'{path}: status={response.status} sha256={digest} expected={expected_digest} '
+            print(f'{path}{" (with return hint)" if with_return else ""}: status={response.status} sha256={digest} expected={expected_digest} '
                   f'cache={response.headers.get("X-Cache", "unknown")} age={response.headers.get("Age", "unknown")} '
                   f'{"MATCH" if valid else "MISMATCH"}', flush=True)
             failed |= not valid
