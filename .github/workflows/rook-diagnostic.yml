@@ -104,23 +104,32 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
-          node ../../workers/private-frame/worker.test.mjs
-          node ../../workers/private-frame/browser.test.mjs
-          node ../../workers/private-frame/return.test.mjs
-          npm run test:gate
-          node test/startup-recovery.mjs
-          node test/settings-visibility.mjs
-          node ../../scripts/build-sj2.mjs --check
-          python3 ../../scripts/build-index-svg.py --check
-          node test/ultraviolet-version.mjs
-          node test/ultraviolet-custom.mjs
-          git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
-          TEST_STALE_ASSET=1 TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
-          TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
-          node test/scramjet2-launcher-custom.mjs
-          TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
-          npm run test:local
-          npm run test:legacy
+          run_test() {
+            printf '%s\n' "Running $*"
+            if "$@" > "$RUNNER_TEMP/dogehub-local-test.log" 2>&1; then
+              cat "$RUNNER_TEMP/dogehub-local-test.log"
+            else
+              tail -n 25 "$RUNNER_TEMP/dogehub-local-test.log" | while IFS= read -r line; do echo "::error::$line"; done
+              return 1
+            fi
+          }
+          run_test node ../../workers/private-frame/worker.test.mjs
+          run_test node ../../workers/private-frame/browser.test.mjs
+          run_test node ../../workers/private-frame/return.test.mjs
+          run_test npm run test:gate
+          run_test node test/startup-recovery.mjs
+          run_test node test/settings-visibility.mjs
+          run_test node ../../scripts/build-sj2.mjs --check
+          run_test python3 ../../scripts/build-index-svg.py --check
+          run_test node test/ultraviolet-version.mjs
+          run_test node test/ultraviolet-custom.mjs
+          run_test git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          run_test env TEST_STALE_ASSET=1 TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
+          run_test env TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
+          run_test node test/scramjet2-launcher-custom.mjs
+          run_test env TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs
+          run_test npm run test:local
+          run_test npm run test:legacy
 
   experimental-rook:
     name: Experimental 2.1.0 real Rook smoke
