@@ -46,17 +46,19 @@ try {
       console.log(`::notice title=${label}: appearance::${JSON.stringify(appearance)}`);
       assert.ok(responseInfo?.same,'Live CDN response differs from checked out main');
       assert.ok(appearance.look && appearance.cosmicLogo && !appearance.visibleGames,'Live CDN page did not display the expected Cosmic appearance');
-      await frame.getByText('Settings',{exact:true}).first().click();
-      await frame.waitForTimeout(2000);
-      console.log(`::notice title=${label}: settings navigation::${JSON.stringify(await frame.evaluate(()=>({url:location.href, text:document.getElementById('root')?.innerText?.slice(0,2500), root:document.getElementById('root')?.innerHTML?.slice(0,1000)})))}`);
-      await frame.getByText('Advanced',{exact:true}).first().click({timeout:10000});
-      const setting=frame.getByText('Wisp Config',{exact:true});
-      await setting.waitFor({state:'visible',timeout:15000});
-      const row=setting.locator('xpath=..');
-      const details=await row.evaluate(el=>({text:el.parentElement?.textContent,inputs:[...el.parentElement.querySelectorAll('input')].map(i=>({value:i.value,placeholder:i.placeholder}))}));
-      console.log(`::notice title=${label}: default W-sp setting::${JSON.stringify(details)}`);
-      assert.match(details.text||'',/Leave blank to use the default Rook server/,'Outdated settings description');
-      assert.equal(details.inputs[0]?.value,'','Default server must display as blank');
+      // Inspect the settings module as actually delivered to this fresh browser.
+      // This does not prove what an existing profile has cached.
+      const settingsBytes=await frame.evaluate(async()=>{
+        const r=await fetch('./chunks/fcuaFGHF.js');
+        if(!r.ok) throw new Error(`settings module returned ${r.status}`);
+        return Array.from(new Uint8Array(await r.arrayBuffer()));
+      });
+      const settingsHash=createHash('sha256').update(Buffer.from(settingsBytes)).digest('hex');
+      const expectedSettings=createHash('sha256').update(execFileSync('git',['show',`${process.env.EXPECTED_INDEX_REF || 'HEAD'}:chunks/fcuaFGHF.js`])).digest('hex');
+      const settingsSource=Buffer.from(settingsBytes).toString('utf8');
+      console.log(`::notice title=${label}: settings module::${JSON.stringify({sha256:settingsHash,matchesMain:settingsHash===expectedSettings,blankDefaultLogic:settingsSource.includes("b['wServer']!=='wss://rook.hciledcloud.com/sync/'?b['wServer']:''")})}`);
+      assert.equal(settingsHash,expectedSettings,'Live settings module differs from main');
+      assert.ok(settingsSource.includes("b['wServer']!=='wss://rook.hciledcloud.com/sync/'?b['wServer']:''"),'Current blank-default logic is missing');
     } catch(error) {failed=true;console.log(`::error title=${label} diagnostic::${String(error.message).replace(/\n/g,' ').slice(0,500)}`);}
     finally {await context.close();}
   }
