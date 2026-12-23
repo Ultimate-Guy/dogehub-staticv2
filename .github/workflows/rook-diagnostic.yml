@@ -238,3 +238,21 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node scripts/noillirk-diagnostic.mjs
+
+  settings-probe:
+    name: Settings DOM diagnostic
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/settings-diagnostic.mjs
