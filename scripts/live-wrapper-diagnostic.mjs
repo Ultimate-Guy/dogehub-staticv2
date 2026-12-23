@@ -48,7 +48,7 @@ try {
       assert.ok(appearance.look && appearance.cosmicLogo && !appearance.visibleGames,'Live CDN page did not display the expected Cosmic appearance');
       await frame.getByText('Settings',{exact:true}).first().click();
       await frame.waitForTimeout(2000);
-      console.log(`::notice title=${label}: settings navigation::${JSON.stringify(await frame.evaluate(()=>({url:location.href, text:document.body?.textContent?.replace(/\s+/g,' ').slice(-1500)})))}`);
+      console.log(`::notice title=${label}: settings navigation::${JSON.stringify(await frame.evaluate(()=>({url:location.href, text:document.getElementById('root')?.innerText?.slice(0,2500), root:document.getElementById('root')?.innerHTML?.slice(0,1000)})))}`);
       await frame.getByText('Advanced',{exact:true}).first().click({timeout:10000});
       const setting=frame.getByText('Wisp Config',{exact:true});
       await setting.waitFor({state:'visible',timeout:15000});
