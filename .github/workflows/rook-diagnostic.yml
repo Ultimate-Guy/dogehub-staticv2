@@ -71,6 +71,7 @@ jobs:
           DOGEHUB_TEST_ENGINE: ${{ matrix.engine }}
           DOGEHUB_TRANSPORT_TEST_FILE: ../dogehub/x/a.mjs
           DOGEHUB_WORKER_TEST_FILE: ../dogehub/y/a.js
+          DOGEHUB_LAUNCHER_TEST_FILE: ../dogehub/chunks/DBPK3IxI.js
           DOGEHUB_TEST_COMMIT: ${{ inputs.test_main && 'main' || github.sha }}
         run: |
           node --input-type=module -e '

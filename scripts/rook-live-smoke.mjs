@@ -39,6 +39,7 @@ assert.ok(['auto','scr','uv'].includes(engine),'invalid engine');
 const testScram=engine!=='uv';
 const proxyRoute=url=>url.startsWith(pinnedBase) && (testScram ? /^sj2-route\// : /^(?:q\/r\/|k\/)/).test(url.slice(pinnedBase.length));
 const proxyResponses=new Set();
+const launcherModuleChecks=[];
 const failureSignals=new Set();
 const responseInspection=[];
 let failureCount=0;
@@ -56,6 +57,7 @@ function responseCategory(raw) {
     return hostname===new URL(probe.url).hostname ? 'probe-host' : hostname==='www.google.com' || hostname==='google.com' ? 'google' : 'other-host';
   } catch { return 'unrecognized'; }
 }
+if(process.env.DOGEHUB_LAUNCHER_TEST_FILE) process.env.DOGEHUB_LAUNCHER_EXPECTED_SHA=createHash('sha256').update(await readFile(process.env.DOGEHUB_LAUNCHER_TEST_FILE)).digest('hex');
 const patchPath=process.env.DOGEHUB_TRANSPORT_TEST_FILE;
 const patchedTransport=patchPath ? await readFile(patchPath) : null;
 if (patchedTransport) {
@@ -91,6 +93,11 @@ try {
   console.log('Direct public page matched the probe before the Wisp test.');
   stage='load actual pinned CDN inside candidate wrapper';
   page.on('response',response=>{
+    if (process.env.DOGEHUB_LAUNCHER_TEST_FILE && response.url().startsWith(pinnedBase+'chunks/DBPK3IxI.js?')) {
+      const expected=process.env.DOGEHUB_LAUNCHER_EXPECTED_SHA;
+      const actualKey=new URL(response.url()).searchParams.get('cosmic_asset');
+      if(actualKey===expected) launcherModuleChecks.push(response.body().then(body=>({status:response.status(),digest:createHash('sha256').update(body).digest('hex')})));
+    }
     if(proxyRoute(response.url()) && response.request().isNavigationRequest()) {
       proxyResponses.add(`${response.status()} (${response.fromServiceWorker()?'service worker':'network'}, stage=${stage}, destination=${responseCategory(response.url())})`);
       if(response.status() >= 500) {
@@ -203,6 +210,11 @@ try {
     } catch (_) { /* The test records transport evidence even after frame replacement. */ }
   }
   await Promise.all(responseInspection);
+  if(process.env.DOGEHUB_LAUNCHER_TEST_FILE){
+    const checks=await Promise.all(launcherModuleChecks);
+    assert.ok(checks.some(c=>c.status===200 && c.digest===process.env.DOGEHUB_LAUNCHER_EXPECTED_SHA),'content-keyed launcher module must match candidate bytes');
+    console.log('::notice title=Content-keyed launcher::Browser loaded the verified candidate launcher module using its content key.');
+  }
   serviceWorkers=context.serviceWorkers().length;
 } catch (error) {
   probeError=error;
