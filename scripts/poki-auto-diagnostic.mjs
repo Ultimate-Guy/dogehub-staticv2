@@ -40,11 +40,9 @@ try {
   }
   const evidence={staleLauncher:!!process.env.STALE_LAUNCHER_FILE,events,activeRoutes:paths,inspected,initializedVersion:await frame.evaluate(()=>globalThis.$scramjet?.versionInfo?.version || null),mode:'auto'};
   console.log('::notice title=Automatic Poki probe::'+JSON.stringify(evidence));
-  if(process.env.STALE_LAUNCHER_FILE) {
-    assert.ok(paths.includes('ultra-violet'),'Expected old launcher to select ultra-violet');
-    assert.ok(!events.some(e=>e.startsWith('scram-jet')),'Old launcher unexpectedly tried scram-jet');
-  } else {
-    assert.ok(events.some(e=>e.startsWith('scram-jet')), 'No observable scram-jet navigation');
-  }
+  // After release, even a cached unversioned old launcher must not override
+  // the content-keyed module selected by the current SVG.
+  assert.ok(events.some(e=>e.startsWith('scram-jet')), 'No observable scram-jet navigation');
+  assert.ok(paths.includes('scram-jet'),'The current launcher did not remain on scram-jet');
   console.log('Diagnostic used real Rook, live CDN and Worker; Cosmic sign-in was a fixture.');
 } finally {await browser.close();}
