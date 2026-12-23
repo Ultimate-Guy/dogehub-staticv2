@@ -23,7 +23,9 @@ const HANDOFF_SCRIPT = `(() => {
         const child = doc.createElement('iframe');
         child.title = 'App';
         child.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
-        child.src = frame.src;
+        // A real wrapper document supplies the referrer needed for the exact
+        // Cosmic login return; an about:blank document does not.
+        child.src = new URL('/', location.href).href;
         doc.body.appendChild(child);
         opened = true;
       }
@@ -107,7 +109,7 @@ export default {
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
-        'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-src ${config.targetOrigin}; frame-ancestors ${config.parentOrigin}; base-uri 'none'; form-action 'none'`
+        'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-src 'self' ${config.targetOrigin}; frame-ancestors 'self' ${config.parentOrigin}; base-uri 'none'; form-action 'none'`
       }
     });
   }

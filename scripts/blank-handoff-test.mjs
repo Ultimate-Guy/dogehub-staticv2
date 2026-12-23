@@ -31,7 +31,7 @@ try {
  await frame.getByRole('status').getByText('Opened in a new tab.').waitFor({timeout:5000});
  const child=popup.locator('iframe[title="App"]');await child.waitFor();
  assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
- const url=new URL(await child.getAttribute('src'));assert.equal(url.origin,'https://cdn.jsdelivr.net');assert.equal(url.searchParams.get('cosmic_wrapper_return'),wrapper);
+ assert.equal(await child.getAttribute('src'),wrapper,'blank shell embeds the real Worker root');
  let embedded;for(let i=0;i<200&&!embedded;i++){embedded=popup.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!embedded)await popup.waitForTimeout(100)}assert.ok(embedded,'popup launcher should load');
  await embedded.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
  assert.equal(await popup.evaluate(()=>window.opener===null),true);

@@ -15,8 +15,8 @@ globalThis.fetch=async input=>{
 };
 let result=await worker.fetch(req(),env);
 assert.equal(result.status,200);const csp=result.headers.get('content-security-policy');
-assert.ok(csp.includes('frame-ancestors https://parent.test;'));
-assert.ok(csp.includes('frame-src https://cdn.jsdelivr.net;'));
+assert.ok(csp.includes("frame-ancestors 'self' https://parent.test;"));
+assert.ok(csp.includes("frame-src 'self' https://cdn.jsdelivr.net;"));
 assert.equal(result.headers.get('x-frame-options'),null);assert.equal(result.headers.get('cache-control'),'no-store');
 let html=await result.text();assert.ok(html.includes('cosmic_release='+sha+'&amp;cosmic_wrapper_return=https%3A%2F%2Fworker.test%2F'));
 assert.match(html,/sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"/);
