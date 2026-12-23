@@ -20,6 +20,8 @@ assert.ok(csp.includes('frame-ancestors https://parent.test;'));
 assert.ok(csp.includes('frame-src https://cdn.jsdelivr.net;'));
 assert.equal(result.headers.get('x-frame-options'),null);assert.equal(result.headers.get('cache-control'),'no-store');
 let html=await result.text();assert.ok(html.includes('cosmic_release='+sha+'&amp;cosmic_wrapper_return=https%3A%2F%2Fworker.test%2F'));
+assert.match(html,/sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"/);
+assert.doesNotMatch(html,/allow-popups|allow-top-navigation(?:[ "])/);
 assert.equal(result.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
 assert.equal(fetches,3);assert.equal((await worker.fetch(req('HEAD'),env)).status,200);assert.equal(fetches,3,'fresh verified cache reused');
 assert.equal((await worker.fetch(req('POST'),env)).status,405);

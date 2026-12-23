@@ -24,7 +24,7 @@ const HANDOFF_SCRIPT = `(() => {
         doc.head.appendChild(style);
         const child = doc.createElement('iframe');
         child.title = 'App';
-        child.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-top-navigation-by-user-activation');
+        child.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
         child.src = frame.src;
         doc.body.appendChild(child);
         opened = true;
@@ -108,7 +108,7 @@ export default {
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070d16}iframe{display:block;width:100%;height:100%;border:0}</style></head>
-<body><iframe id="appframe" title="App" src="${escapeAttribute(target.href)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation"></iframe><script>${HANDOFF_SCRIPT}</script></body></html>`;
+<body><iframe id="appframe" title="App" src="${escapeAttribute(target.href)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"></iframe><script>${HANDOFF_SCRIPT}</script></body></html>`;
     return new Response(request.method === 'HEAD' ? null : html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
