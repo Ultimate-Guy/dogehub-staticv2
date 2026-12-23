@@ -28,7 +28,11 @@ try {
   const input=frame.getByPlaceholder('Search Google or type URL',{exact:true});await input.fill('https://poki.com/');await input.press('Enter');
   await page.waitForTimeout(45000);
   const paths=page.frames().map(f=>f.url()).filter(u=>u.startsWith(cdn+'sj2-route/')||u.startsWith(cdn+'q/r/')).map(u=>u.startsWith(cdn+'sj2-route/')?'scram-jet':'ultra-violet');
-  const evidence={events,activeRoutes:paths,initializedVersion:await frame.evaluate(()=>globalThis.$scramjet?.versionInfo?.version || null),mode:'auto'};
+  const inspected=[];
+  for(const child of page.frames().filter(f=>f.url().startsWith(cdn+'sj2-route/')||f.url().startsWith(cdn+'q/r/'))) {
+    try { inspected.push(await child.evaluate(()=>({title:document.title,textLength:document.body?.innerText?.length||0,links:[...document.querySelectorAll('a[href]')].slice(0,30).map(a=>{try{let p=new URL(a.href).pathname;return p.includes('/q/r/')?'uv':p.includes('/sj2-route/')?'scr':'other'}catch{return 'invalid'}})}))); } catch {inspected.push({unavailable:true});}
+  }
+  const evidence={events,activeRoutes:paths,inspected,initializedVersion:await frame.evaluate(()=>globalThis.$scramjet?.versionInfo?.version || null),mode:'auto'};
   console.log('::notice title=Automatic Poki probe::'+JSON.stringify(evidence));
   assert.ok(events.some(e=>e.startsWith('scram-jet')), 'No observable scram-jet navigation');
   console.log('Diagnostic used real Rook, live CDN and Worker; Cosmic sign-in was a fixture.');
