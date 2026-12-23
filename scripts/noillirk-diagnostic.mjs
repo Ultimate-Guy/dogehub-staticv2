@@ -41,7 +41,7 @@ try {
       await textInput.waitFor({state:'visible',timeout:25000});
       await climb.waitFor({state:'visible',timeout:10000});
       const before=await inspect(game);let interaction='not attempted';const began=Date.now();
-      await textInput.fill('smile',{timeout:8000});await climb.click({timeout:10000});
+      await textInput.pressSequentially('smile',{delay:50,timeout:8000});const entered=await textInput.inputValue();assert.equal(entered,'smile');await climb.click({timeout:10000});
       await page.waitForTimeout(5000);interaction='filled and clicked';
       const after=await inspect(game);
       console.log(`::notice title=Noillirk ${mode}::${JSON.stringify({loadMs:beginAt-started,startGameMs:began-beginAt,interaction,interactionMs:Date.now()-began,frameRoute:mode==='direct'?'direct':game.url().includes('/sj2-route/')?'scram-jet':'ultra-violet',advanced:!after.inputs.length,issues})}`);
