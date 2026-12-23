@@ -36,12 +36,13 @@ for path, with_return in paths:
             body = response.read()
             digest = hashlib.sha256(body).hexdigest()
             valid = response.status == 200 and digest == expected_digest
-            print(f'{path}{" (with return hint)" if with_return else ""}: status={response.status} sha256={digest} expected={expected_digest} '
-                  f'cache={response.headers.get("X-Cache", "unknown")} age={response.headers.get("Age", "unknown")} '
-                  f'{"MATCH" if valid else "MISMATCH"}', flush=True)
+            report = (f'{path}{" (with return hint)" if with_return else ""}: status={response.status} sha256={digest} expected={expected_digest} '
+                      f'cache={response.headers.get("X-Cache", "unknown")} age={response.headers.get("Age", "unknown")} '
+                      f'{"MATCH" if valid else "MISMATCH"}')
+            print(f'::{"notice" if valid else "error"} title=CDN release bytes::{report}', flush=True)
             failed |= not valid
     except (HTTPError, URLError, TimeoutError, OSError) as exc:
-        print(f'{path}: request failed: {exc}', flush=True)
+        print(f'::error title=CDN release bytes::{path}: request failed: {exc}', flush=True)
         failed = True
 if failed:
     sys.exit('One or more release-keyed responses did not match the selected commit')

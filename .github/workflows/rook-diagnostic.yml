@@ -110,7 +110,8 @@ jobs:
             if "$@" > "$RUNNER_TEMP/dogehub-local-test.log" 2>&1; then
               cat "$RUNNER_TEMP/dogehub-local-test.log"
             else
-              tail -n 25 "$RUNNER_TEMP/dogehub-local-test.log" | while IFS= read -r line; do echo "::error::$line"; done
+              echo "::error::Failed test command: $*"
+              tail -n 8 "$RUNNER_TEMP/dogehub-local-test.log" | while IFS= read -r line; do echo "::error::$line"; done
               return 1
             fi
           }
