@@ -41,10 +41,11 @@ try {
     }]});
     await vite.listen(); const base=`http://127.0.0.1:${vite.httpServer.address().port}${basePath}`;
     const context=await browser.newContext();
-    let versionedLauncher=false;
+    let versionedLauncher=false;const observedModules=[];
     await context.route('**/*',route=>{
       const u=new URL(route.request().url());
       if(u.pathname.endsWith('/chunks/DBPK3IxI.js')) {
+        observedModules.push(u.pathname+u.search);
         if(u.searchParams.has('cosmic_asset')) versionedLauncher=true;
         else if(stale) return route.fulfill({status:200,contentType:'text/javascript',body:stale});
       }
@@ -63,11 +64,11 @@ try {
     const input=page.getByPlaceholder('Search Google or type URL',{exact:true});
     await input.waitFor({state:'visible',timeout:30000});
     await input.fill(`http://127.0.0.1:${originPort}${path}`);await input.press('Enter');
-    return {context,page,hasVersionedLauncher:()=>versionedLauncher};
+    return {context,page,hasVersionedLauncher:()=>versionedLauncher,observedModules};
   }
   {
-    const {context,page,hasVersionedLauncher}=await scenario({});
-    assert.ok(hasVersionedLauncher(),'launcher must request a content-keyed module');
+    const {context,page,hasVersionedLauncher,observedModules}=await scenario({});
+    assert.ok(hasVersionedLauncher(),'launcher must request a content-keyed module; observed: '+JSON.stringify(observedModules));
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('/sj2-route/')),{timeout:30000});
     let f;for(let i=0;i<150&&!f;i++){f=page.frames().find(f=>f.url().includes('/sj2-route/'));if(!f)await page.waitForTimeout(100);}
     assert.ok(f,'automatic mode must use scram-jet first');
