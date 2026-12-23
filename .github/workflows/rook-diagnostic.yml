@@ -124,6 +124,7 @@ jobs:
           run_test node test/ultraviolet-version.mjs
           run_test node test/ultraviolet-custom.mjs
           run_test git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          run_test node test/stale-profile.mjs
           run_test env TEST_STALE_ASSET=1 TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
           run_test env TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
           run_test node test/scramjet2-launcher-custom.mjs
