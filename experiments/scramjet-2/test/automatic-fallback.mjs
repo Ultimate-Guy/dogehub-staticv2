@@ -3,11 +3,13 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright-core';
 import {server as wisp} from '@mercuryworkshop/wisp-js/server';
 import {createServer} from 'vite';
 const repo=new URL('../../../',import.meta.url).pathname;
 const basePath=process.env.TEST_NESTED_PATH ? '/nested/repo@main' : '';
+const stale=process.env.TEST_STALE_ASSET ? execFileSync('git',['show','4072b6b602e2c7b9569862219080f92d26bb417c:chunks/DBPK3IxI.js'],{cwd:repo}) : null;
 const original=await readFile(new URL('../../../index.svg',import.meta.url),'utf8');
 const needle='  const checkUrl = checkPageUrl();';
 assert.equal(original.split(needle).length,2);
@@ -39,8 +41,13 @@ try {
     }]});
     await vite.listen(); const base=`http://127.0.0.1:${vite.httpServer.address().port}${basePath}`;
     const context=await browser.newContext();
+    let versionedLauncher=false;
     await context.route('**/*',route=>{
       const u=new URL(route.request().url());
+      if(u.pathname.endsWith('/chunks/DBPK3IxI.js')) {
+        if(u.searchParams.has('cosmic_asset')) versionedLauncher=true;
+        else if(stale) return route.fulfill({status:200,contentType:'text/javascript',body:stale});
+      }
       if(stallScr && u.pathname.endsWith('/sj2/scramjet.js')) return new Promise(resolve=>setTimeout(resolve,35000)).then(()=>route.abort()).catch(()=>{});
       if(failScr && u.pathname.endsWith('/sj2/scramjet.js'))return route.abort();
       if(u.hostname==='127.0.0.1')return route.continue();
@@ -56,10 +63,11 @@ try {
     const input=page.getByPlaceholder('Search Google or type URL',{exact:true});
     await input.waitFor({state:'visible',timeout:30000});
     await input.fill(`http://127.0.0.1:${originPort}${path}`);await input.press('Enter');
-    return {context,page};
+    return {context,page,hasVersionedLauncher:()=>versionedLauncher};
   }
   {
-    const {context,page}=await scenario({});
+    const {context,page,hasVersionedLauncher}=await scenario({});
+    assert.ok(hasVersionedLauncher(),'launcher must request a content-keyed module');
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('/sj2-route/')),{timeout:30000});
     let f;for(let i=0;i<150&&!f;i++){f=page.frames().find(f=>f.url().includes('/sj2-route/'));if(!f)await page.waitForTimeout(100);}
     assert.ok(f,'automatic mode must use scram-jet first');

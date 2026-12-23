@@ -111,9 +111,11 @@ jobs:
           node test/startup-recovery.mjs
           node test/settings-visibility.mjs
           node ../../scripts/build-sj2.mjs --check
+          python3 ../../scripts/build-index-svg.py --check
           node test/ultraviolet-version.mjs
           node test/ultraviolet-custom.mjs
-          TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
+          git fetch --no-tags origin 4072b6b602e2c7b9569862219080f92d26bb417c
+          TEST_STALE_ASSET=1 TEST_SLOW_TIMEOUT=1 node test/automatic-fallback.mjs
           TEST_NESTED_PATH=1 node test/automatic-fallback.mjs
           node test/scramjet2-launcher-custom.mjs
           TEST_NESTED_PATH=1 node test/scramjet2-launcher-custom.mjs

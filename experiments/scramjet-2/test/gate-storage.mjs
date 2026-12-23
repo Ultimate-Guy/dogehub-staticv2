@@ -20,7 +20,7 @@ try {
       const url=route.request().url();
       if (url === cdn + path + 'index.svg') return route.fulfill({ contentType: 'image/svg+xml', body: svg });
       if (url === cdn + path + 'setup') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>test setup</title>' });
-      if (url === cdn + path + 'UqXob4bh.js') return route.fulfill({ contentType: 'text/javascript', body: "window.__testEngineLoaded = true;document.getElementById('root').appendChild(document.createElement('div'));" });
+      if (url.startsWith(cdn + path + 'UqXob4bh.js?cosmic_asset=')) return route.fulfill({ contentType: 'text/javascript', body: "window.__testEngineLoaded = true;document.getElementById('root').appendChild(document.createElement('div'));" });
       if (url === pages) return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script>addEventListener('message',e=>{if(e.origin==='${cdn}' && e.source===parent && e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${scenario.signedIn},entry:${scenario.entry ?? scenario.signedIn}},e.origin)})</script>` });
       return route.abort();
     });
