@@ -24,6 +24,7 @@ try {
  for(const mode of ['privacy-ui','none','blank','blob','not-ready']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
   let page, popupSignedIn=true;
+  await context.addInitScript(()=>{window.__stops=[];for(const name of ['stopPropagation','stopImmediatePropagation']){const old=Event.prototype[name];Event.prototype[name]=function(){if(this.type==='click')window.__stops.push({name,stack:new Error().stack});return old.call(this)}}});
   await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
   await context.route('https://www.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<h1>GOOGLE_FIXTURE</h1>'}));
   await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
@@ -39,7 +40,7 @@ try {
       await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000});
       console.log('PASS: real Privacy settings UI');
     } catch(e) {
-      console.error('Privacy UI state', JSON.stringify(await Promise.all(page.frames().map(async f=>({url:f.url().split('?')[0],body:await f.evaluate(()=>document.body?.innerText?.slice(0,2000)||'').catch(()=>'' ),detail:await f.evaluate(()=>({trace:window.__clickTrace,settings:[...document.querySelectorAll('span')].filter(e=>e.textContent.trim()==='Settings').map(e=>{let a=e,rows=[];for(let i=0;a&&i<5;i++,a=a.parentElement){const key=Object.keys(a).find(k=>k.startsWith('__reactProps'));rows.push({outer:a.outerHTML.slice(0,600),onClick:key&&String(a[key].onClick).slice(0,700)})}return rows})})).catch(()=>null)})))));throw e;
+      console.error('Privacy UI state', JSON.stringify(await Promise.all(page.frames().map(async f=>({url:f.url().split('?')[0],body:await f.evaluate(()=>document.body?.innerText?.slice(0,2000)||'').catch(()=>'' ),detail:await f.evaluate(()=>({trace:window.__clickTrace,stops:window.__stops,settings:[...document.querySelectorAll('span')].filter(e=>e.textContent.trim()==='Settings').map(e=>{let a=e,rows=[];for(let i=0;a&&i<5;i++,a=a.parentElement){const key=Object.keys(a).find(k=>k.startsWith('__reactProps'));rows.push({outer:a.outerHTML.slice(0,600),onClick:key&&String(a[key].onClick).slice(0,700)})}return rows})})).catch(()=>null)})))));throw e;
     }
     await context.close();continue;
   }
