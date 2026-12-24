@@ -39,7 +39,7 @@ try {
     const custom=build('wss://fixture.invalid/');
     custom.field.action('  wss://other.invalid/sync/  ');
     custom.field.action('');
-    const cloakWrites=[];const cloak=Object.values(privacy({options:{},updateOption:v=>cloakWrites.push(v),openPanic(){}})).find(x=>x.name==='Auto Cloak');
+    const cloakWrites=[];const cloak=Object.values(privacy({options:{},updateOption:v=>cloakWrites.push(v),openPanic(){}})).find(x=>x.name==='Launch cloaking');
     cloak.action(cloak.config[2].value);
     return {cloak:{type:cloak.type,options:cloak.config.map(x=>x.option),defaultValue:cloak.value,writes:cloakWrites},names:custom.controls.map(item=>item.name),defaultValue:fresh.field.value,
       missingValue:missing.field.value,customValue:custom.field.value,

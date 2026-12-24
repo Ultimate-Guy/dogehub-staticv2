@@ -23,30 +23,43 @@ async function launcher(page){for(let i=0;i<400;i++){const f=page.frames().find(
 try {
  for(const mode of ['none','blank','blob','not-ready']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
-  let signedIn=true;
+  let page, popupSignedIn=true;
   await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
   await context.route('https://www.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<h1>GOOGLE_FIXTURE</h1>'}));
   await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
   await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
   await context.route(base+'chunks/fcuaFGHF.js*',r=>r.fulfill({contentType:'text/javascript',body:settings}));
-  await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${signedIn},entry:${signedIn}},e.origin)})</script>`}));
-  const page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
+  await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn}},e.origin)})</script>`}));
+  page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
   await frame.evaluate(async chosen=>{
     const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
     await new Promise((ok,no)=>{const tx=db.transaction('kv','readwrite'),s=tx.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,cosmicCloakMode:chosen,cloakFixtureMarker:'preserve-me'},'options');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close();
   },mode==='not-ready'?'blank':mode);
-  await page.reload();frame=await launcher(page);
+  let popup=null;page.on('popup',p=>{popup=p});
+  if(mode==='not-ready')popupSignedIn=false;
+  await page.reload();
   if(mode==='none'){
-    await page.waitForTimeout(1500);
+    frame=await launcher(page);await page.waitForTimeout(1500);
     assert.equal(await frame.locator('#cosmic-cloak-prompt').count(),0,'no-cloak must not prompt');
-    assert.equal(page.url(),'https://parent.test/');
+    assert.equal(page.url(),'https://parent.test/');assert.equal(popup,null);
   } else {
-    // Automatic opening is blocked without a fresh browser gesture. Retry is
-    // explicit and trusted; the original tab must remain until shell is ready.
-    const button=frame.getByRole('button',{name:'Open cloaked tab'});await button.waitFor({state:'visible',timeout:15000});
-    assert.equal(page.url(),'https://parent.test/');
-    if(mode==='not-ready')signedIn=false;
-    const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const popup=await popupPromise;
+    // Some browser contexts retain activation across reload; others block the
+    // automatic popup. Accept either and exercise the trusted retry if needed.
+    let button=null;
+    for(let i=0;i<200&&!popup&&!button;i++){
+      for(const f of page.frames()){
+        if(!f.url().startsWith(base+'index.svg'))continue;
+        const b=f.getByRole('button',{name:'Open cloaked tab'});
+        if(await b.isVisible().catch(()=>false)){frame=f;button=b;break}
+      }
+      if(!popup&&!button)await page.waitForTimeout(100);
+    }
+    if(!popup){
+      assert.ok(button,'expected automatic popup or retry prompt');
+      assert.equal(page.url(),'https://parent.test/');
+      const popupPromise=page.waitForEvent('popup',{timeout:10000});
+      await button.focus();await page.keyboard.press('Enter');popup=await popupPromise;
+    }
     await popup.waitForURL(mode==='blob'?/^blob:/:/^about:blank$/, {timeout:10000});
     const child=popup.locator('#dogehub-cloak-frame');await child.waitFor({timeout:10000});
     assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
