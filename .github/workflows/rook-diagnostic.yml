@@ -286,3 +286,9 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/blank.log"
+
+      - name: Test blank handoff with GitHub unavailable
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_REF_FAILURE: '1'
+        run: node scripts/blank-handoff-test.mjs
