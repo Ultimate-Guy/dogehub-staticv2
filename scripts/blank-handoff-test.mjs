@@ -30,14 +30,14 @@ try {
   await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
   await context.route(base+'chunks/fcuaFGHF.js*',r=>r.fulfill({contentType:'text/javascript',body:settings}));
   await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn}},e.origin)})</script>`}));
-  page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
+  page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e.stack||e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));await page.goto('https://parent.test/');let frame=await launcher(page);
   if(mode==='privacy-ui'){
     // The bundled launcher consumes its first click for its existing ad flow.
     await frame.getByText('Settings',{exact:true}).first().click();
     if(!await frame.getByText('Privacy',{exact:true}).first().isVisible())
       await frame.getByText('Settings',{exact:true}).first().click();
     const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});await privacy.click();
-    try { await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000}); } catch(e) { console.error('SETTINGS BODY',await frame.locator('body').innerText()); throw e; }
+    try { await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000}); } catch(e) { console.error('SETTINGS BODY',await frame.locator('body').innerText(),'ERRORS',JSON.stringify(errors)); throw e; }
     console.log('PASS: real Privacy settings UI');
     await context.close();continue;
   }
