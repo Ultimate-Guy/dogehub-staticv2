@@ -24,7 +24,6 @@ try {
  for(const mode of ['privacy-ui','none','blank','blob','not-ready']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
   let page, popupSignedIn=true;
-  await context.addInitScript(()=>{window.__stops=[];for(const name of ['stopPropagation','stopImmediatePropagation']){const old=Event.prototype[name];Event.prototype[name]=function(){if(this.type==='click')window.__stops.push({name,stack:new Error().stack});return old.call(this)}}});
   await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
   await context.route('https://www.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<h1>GOOGLE_FIXTURE</h1>'}));
   await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
@@ -33,15 +32,13 @@ try {
   await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn}},e.origin)})</script>`}));
   page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
   if(mode==='privacy-ui'){
-    await frame.evaluate(()=>{window.__clickTrace=[];window.addEventListener('click',e=>window.__clickTrace.push({target:e.target?.outerHTML?.slice(0,500),path:e.composedPath().slice(0,6).map(x=>x.nodeName||'window')}),true)});
+    // The bundled launcher consumes its first click for its existing ad flow.
     await frame.getByText('Settings',{exact:true}).first().click();
-    try {
-      const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});await privacy.click();
-      await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000});
-      console.log('PASS: real Privacy settings UI');
-    } catch(e) {
-      console.error('Privacy UI state', JSON.stringify(await Promise.all(page.frames().map(async f=>({url:f.url().split('?')[0],body:await f.evaluate(()=>document.body?.innerText?.slice(0,2000)||'').catch(()=>'' ),detail:await f.evaluate(()=>({trace:window.__clickTrace,stops:window.__stops,settings:[...document.querySelectorAll('span')].filter(e=>e.textContent.trim()==='Settings').map(e=>{let a=e,rows=[];for(let i=0;a&&i<5;i++,a=a.parentElement){const key=Object.keys(a).find(k=>k.startsWith('__reactProps'));rows.push({outer:a.outerHTML.slice(0,600),onClick:key&&String(a[key].onClick).slice(0,700)})}return rows})})).catch(()=>null)})))));throw e;
-    }
+    if(!await frame.getByText('Privacy',{exact:true}).first().isVisible())
+      await frame.getByText('Settings',{exact:true}).first().click();
+    const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});await privacy.click();
+    await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000});
+    console.log('PASS: real Privacy settings UI');
     await context.close();continue;
   }
   await frame.evaluate(async chosen=>{
