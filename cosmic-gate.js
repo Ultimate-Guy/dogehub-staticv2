@@ -59,6 +59,7 @@
   // top-level or unrelated page from silently changing the return target.
   const here = new URL(location.href);
   const hints = here.searchParams.getAll('cosmic_wrapper_return');
+  const isCloakShell = here.searchParams.get('cosmic_cloak_shell') === '1';
   here.search = '';
   here.hash = '';
   let returnTo = here.href;
@@ -141,6 +142,11 @@
       clearTimeout(startupTimer);
       observer.disconnect();
       gate.remove();
+      // Tell only the referrer-validated wrapper that this cloaked shell has
+      // passed the ordinary sign-in gate and mounted the launcher.
+      if (isCloakShell && returnTo !== here.href) {
+        try { window.parent.postMessage({type:'dogehub-cloak-app-ready'}, new URL(returnTo).origin); } catch (_) {}
+      }
     }
     function failed() {
       if (settled) return;

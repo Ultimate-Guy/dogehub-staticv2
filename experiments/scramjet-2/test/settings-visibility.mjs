@@ -6,7 +6,7 @@ import {chromium} from 'playwright-core';
 import {createServer} from 'vite';
 const root=new URL('../../../',import.meta.url).pathname;
 const source=await readFile(new URL('../../../chunks/fcuaFGHF.js',import.meta.url),'utf8');
-const testSource=source.replace('export{_e as default};','export{_e as default,U as __testAdvancedConfig};');
+const testSource=source.replace('export{_e as default};','export{_e as default,U as __testAdvancedConfig,R as __testPrivacyConfig};');
 assert.notEqual(testSource,source,'test-only factory export must match');
 const server=await createServer({
   root, cacheDir:new URL('../node_modules/.vite-settings-test',import.meta.url).pathname,
@@ -27,7 +27,7 @@ try {
   await page.route('**/chunks/fcuaFGHF.test.js',route=>route.fulfill({contentType:'text/javascript',body:testSource}));
   await page.goto(base+'/test-setup');
   const result=await page.evaluate(async()=>{
-    const {__testAdvancedConfig:config}=await import('/chunks/fcuaFGHF.test.js');
+    const {__testAdvancedConfig:config,__testPrivacyConfig:privacy}=await import('/chunks/fcuaFGHF.test.js');
     function build(server) {
       const writes=[];
       const options={wServer:server};
@@ -39,10 +39,13 @@ try {
     const custom=build('wss://fixture.invalid/');
     custom.field.action('  wss://other.invalid/sync/  ');
     custom.field.action('');
-    return {names:custom.controls.map(item=>item.name),defaultValue:fresh.field.value,
+    const cloakWrites=[];const cloak=Object.values(privacy({options:{},updateOption:v=>cloakWrites.push(v),openPanic(){}})).find(x=>x.name==='Auto Cloak');
+    cloak.action(cloak.config[2].value);
+    return {cloak:{type:cloak.type,options:cloak.config.map(x=>x.option),defaultValue:cloak.value,writes:cloakWrites},names:custom.controls.map(item=>item.name),defaultValue:fresh.field.value,
       missingValue:missing.field.value,customValue:custom.field.value,
       savedServer:custom.options.wServer,writes:custom.writes,description:custom.field.desc};
   });
+  assert.deepEqual(result.cloak,{type:'select',options:['No cloak','About:blank cloaking','Blob cloaking'],defaultValue:{cosmicCloakMode:'none'},writes:[{cosmicCloakMode:'blob',aboutBlankAutoOpen:false,aboutBlank:false}]});
   assert.deepEqual(result.names,['Confirm Leave','Wisp Config','Disable Ads','Export Settings','Import Settings','Reset Instance']);
   assert.equal(result.defaultValue,'');
   assert.equal(result.missingValue,'');

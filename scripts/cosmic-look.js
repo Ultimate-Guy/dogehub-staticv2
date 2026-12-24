@@ -13,11 +13,11 @@
   window.__COSMIC_LOOK__ = true;
 
   const BRAND = 'Cosmic Pr-xy';
-  const HIDE_LABELS = ['Discord', 'Bookmarks', 'Support us', 'Disable Ads', 'about:blank', 'Games'];
+  const HIDE_LABELS = ['Discord', 'Bookmarks', 'Support us', 'Disable Ads', 'Games'];
   const HIDE_ATTR = 'data-cosmic-hidden';
   const norm = (t) => String(t || '').replace(/[\s\u00a0\u200b]+/g, ' ').trim().toLowerCase();
   // Matched inside short leaf labels, so icons or extra spacing still match.
-  const HIDE_PARTIAL = ['Support us', 'Disable Ads', 'about:blank', 'Discord', 'Bookmarks'];
+  const HIDE_PARTIAL = ['Support us', 'Disable Ads', 'Discord', 'Bookmarks'];
   const LOGO_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="56" viewBox="0 0 260 56">' +
     '<text x="0" y="40" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="34" font-weight="700" fill="#e6f4ff">Cosmic Pr-xy</text>' +
@@ -52,51 +52,81 @@
     if (event.target && event.target.closest && event.target.closest('a[href]')) event.preventDefault();
   }, true);
 
-  // Explicit, user-activated handoff to the wrapper. No proxied page can
-  // choose the destination; the wrapper creates only its own launcher shell.
-  let blankPanel, blankHandler;
-  window.addEventListener('click', event => {
-    if (!event.target?.closest) return;
-    const setting = event.target.closest('span,button');
-    if (!setting || norm(setting.textContent) !== 'settings') return;
-    if (blankPanel?.isConnected) { blankPanel.remove(); window.removeEventListener('click', blankHandler, true); return; }
-    blankPanel = document.createElement('section');
-    blankPanel.id = 'cosmic-blank-settings';
-    blankPanel.setAttribute('aria-label', 'Additional settings');
-    blankPanel.style.cssText = 'position:fixed;top:48px;right:12px;z-index:2147483000;padding:14px;border:1px solid #407fc0;border-radius:9px;background:#061638;color:#edf5ff;box-shadow:0 8px 24px #0009;font:14px system-ui;max-width:280px';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = 'Open in about:blank';
-    button.style.cssText = 'cursor:pointer;padding:8px 12px;border:1px solid #67a6e8;border-radius:6px;background:#103c70;color:white;font:inherit';
+  // The Privacy setting is stored with the existing options. A popup opened
+  // without user activation may be blocked; offer a retry without losing the
+  // current tab rather than navigating it away prematurely.
+  let cloakChecked = false;
+  let cloakPrompt = null;
+  function showCloakPrompt(mode, message, navigationOnly = false) {
+    if (!document.body) return;
+    cloakPrompt?.remove();
+    const box = document.createElement('section');
+    box.id = 'cosmic-cloak-prompt';
+    box.setAttribute('aria-label', 'Auto Cloak');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;gap:12px;padding:24px;background:#061638;color:#edf5ff;text-align:center;font:16px system-ui';
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
-    status.style.cssText = 'margin:8px 0 0;line-height:1.4';
-    status.textContent = 'Opens a new tab. Your settings stay unchanged.';
-    blankHandler = click => {
-      if (click.target !== button || !click.isTrusted || window.parent === window) return;
-      let origin;
-      try {
-        const hinted = new URL(new URL(location.href).searchParams.get('cosmic_wrapper_return'));
-        origin = new URL(document.referrer).origin;
-        if (hinted.origin !== origin || hinted.pathname !== '/' || hinted.search || hinted.hash) throw new Error('untrusted wrapper');
-      } catch (_) { status.textContent = 'Open this app from Cosmic to use this option.'; return; }
-      let done = false;
-      const handler = message => {
-        if (message.source !== window.parent || message.origin !== origin || message.data?.type !== 'dogehub-open-blank-result') return;
-        done = true; window.removeEventListener('message', handler);
-        status.textContent = message.data.opened ? 'Opened in a new tab.' : 'Your browser blocked the new tab. Allow popups and try again.';
-      };
-      window.addEventListener('message', handler);
-      window.parent.postMessage({type:'dogehub-open-blank'}, origin);
-      setTimeout(() => {
-        window.removeEventListener('message', handler);
-        if (!done) status.textContent = 'The wrapper did not open a tab. It may need an update or your browser may block popups.';
-      }, 2500);
+    status.textContent = message;
+    const button = document.createElement(navigationOnly ? 'a' : 'button');
+    if (navigationOnly) { button.href = 'https://www.google.com/'; button.target = '_top'; }
+    else { button.type = 'button'; button.addEventListener('click', e => { if (e.isTrusted) requestCloak(mode); }); }
+    button.textContent = navigationOnly ? 'Continue to Google' : 'Open cloaked tab';
+    button.style.cssText = 'cursor:pointer;padding:10px 16px;border:1px solid #67a6e8;border-radius:6px;background:#103c70;color:white;font:inherit;text-decoration:none';
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = 'Continue here for now';
+    cancel.style.cssText = 'cursor:pointer;padding:8px;border:0;background:transparent;color:#edf5ff;font:inherit';
+    cancel.addEventListener('click', () => box.remove());
+    box.append(status, button, cancel);
+    document.body.appendChild(box);
+    cloakPrompt = box;
+  }
+
+  function requestCloak(mode) {
+    let origin;
+    try {
+      if (window.parent === window) throw new Error('no wrapper');
+      const hinted = new URL(new URL(location.href).searchParams.get('cosmic_wrapper_return'));
+      origin = new URL(document.referrer).origin;
+      if (hinted.origin !== origin || hinted.pathname !== '/' || hinted.search || hinted.hash) throw new Error('untrusted wrapper');
+    } catch (_) { showCloakPrompt(mode, 'Open this app from Cosmic to use Auto Cloak.'); return; }
+    let settled = false;
+    const handler = message => {
+      if (message.source !== window.parent || message.origin !== origin || message.data?.type !== 'dogehub-cloak-result') return;
+      settled = true; window.removeEventListener('message', handler);
+      if (message.data.status === 'blocked') showCloakPrompt(mode, 'Your browser blocked the cloaked tab. Allow pop-ups, then try again.');
+      else if (message.data.status === 'failed') showCloakPrompt(mode, 'The cloaked tab was not ready. Try again; this tab has not been redirected.');
+      else if (message.data.status === 'navigation-blocked') showCloakPrompt(mode, 'The cloaked tab is ready. Your browser blocked the automatic redirect.', true);
     };
-    window.addEventListener('click', blankHandler, true);
-    blankPanel.append(button, status);
-    document.body.appendChild(blankPanel);
-  }, true);
+    window.addEventListener('message', handler);
+    window.parent.postMessage({type:'dogehub-auto-cloak', mode}, origin);
+    setTimeout(() => {
+      window.removeEventListener('message', handler);
+      if (!settled) showCloakPrompt(mode, 'The cloaking handoff did not respond. The Worker may need an update.');
+    }, 25000);
+  }
+
+  function maybeAutoCloak() {
+    if (cloakChecked || !document.body || document.getElementById('cosmic-gate')) return;
+    cloakChecked = true;
+    if (new URL(location.href).searchParams.get('cosmic_cloak_shell') === '1' || !window.indexedDB) return;
+    try {
+      const request = indexedDB.open('dub-opt');
+      request.onerror = () => {};
+      request.onsuccess = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('kv')) { db.close(); return; }
+        const get = db.transaction('kv').objectStore('kv').get('options');
+        get.onsuccess = () => {
+          let options = get.result;
+          try { if (typeof options === 'string') options = JSON.parse(options); } catch (_) { options = null; }
+          const mode = options?.cosmicCloakMode;
+          if (mode === 'blank' || mode === 'blob') requestCloak(mode);
+        };
+        get.onerror = () => {};
+        get.transaction.oncomplete = () => db.close();
+      };
+    } catch (_) { /* Existing settings and the current tab stay intact. */ }
+  }
 
   // Hide the item that holds a label, but not a larger container that holds other items.
   function hideLabelItem(el, label) {
@@ -137,6 +167,7 @@
 
   function tidy() {
     if (!document.body) return;
+    maybeAutoCloak();
     if (!document.getElementById('cosmic-hide-style')) {
       const style = document.createElement('style');
       style.id = 'cosmic-hide-style';

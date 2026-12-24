@@ -1,3 +1,4 @@
+// Full fixture-browser test. Sign-in is deliberately stubbed; no credentials.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from '../experiments/scramjet-2/node_modules/playwright-core/index.mjs';
@@ -7,40 +8,60 @@ const wrapper='https://cosmicpr-xy.v75.workers.dev/';
 const env={CDN_URL:base+'index.svg',ALLOWED_EMBED_ORIGIN:'https://parent.test'};
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async u=>{if(String(u).includes('github.com')){if(process.env.TEST_REF_FAILURE==='1')throw new Error('GitHub unavailable');return new Response('0040'+'a'.repeat(40)+' refs/heads/main\n')}return new Response('same')};
-const response=await worker.fetch(new Request(wrapper),env);
+const responses={};
+for(const suffix of ['','?cosmic_cloak_shell=1']){
+  const response=await worker.fetch(new Request(wrapper+suffix),env);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('x-dogehub-release-mode'),process.env.TEST_REF_FAILURE==='1'?'content-fallback':'verified');
+  responses[suffix]={status:200,headers:Object.fromEntries(response.headers),body:await response.text()};
+}
 globalThis.fetch=oldFetch;
-assert.equal(response.status,200);
-assert.equal(response.headers.get('x-dogehub-release-mode'),process.env.TEST_REF_FAILURE==='1'?'content-fallback':'verified');
-const body=await response.text(),headers=Object.fromEntries(response.headers);
 const candidate=await readFile(new URL('../index.svg',import.meta.url),'utf8');
+const settings=await readFile(new URL('../chunks/fcuaFGHF.js',import.meta.url),'utf8');
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
+async function launcher(page){for(let i=0;i<400;i++){const f=page.frames().find(x=>x.url().startsWith(base+'index.svg'));if(f&&await f.getByPlaceholder('Search Google or type URL',{exact:true}).isVisible().catch(()=>false))return f;await page.waitForTimeout(100)}throw new Error('launcher missing')}
 try {
- const context=await browser.newContext({viewport:{width:1366,height:768}});
- await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
- await context.route(wrapper,r=>r.fulfill({status:200,headers,body}));
- await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
- let signedIn=true;
- await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${signedIn},entry:${signedIn}},e.origin)})</script>`}));
- const page=await context.newPage();await page.goto('https://parent.test/');
- let frame;for(let i=0;i<300&&!frame;i++){frame=page.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!frame)await page.waitForTimeout(100)}assert.ok(frame);
- await frame.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
- await frame.evaluate(()=>{window.__testClicks=[];window.addEventListener('click',e=>window.__testClicks.push({target:e.target?.outerHTML?.slice(0,300),link:e.target?.closest?.('a[href]')?.outerHTML?.slice(0,500),trusted:e.isTrusted}),true)});
- await frame.getByText('Settings',{exact:true}).first().evaluate(el=>el.click());
- const button=frame.getByRole('button',{name:'Open in about:blank'});try {await button.waitFor({state:'visible',timeout:10000});} catch(e) {console.error('UI diagnostic',JSON.stringify(await frame.evaluate(()=>({look:window.__COSMIC_LOOK__,candidate:document.documentElement.textContent.includes('Additional settings'),clicks:window.__testClicks,panel:document.getElementById('cosmic-blank-settings')?.outerHTML,items:[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()==='Settings').map(e=>e.outerHTML)}))));throw e}
- const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const popup=await popupPromise;
- await popup.waitForURL('about:blank',{timeout:10000});assert.equal(popup.url(),'about:blank');
- await frame.getByRole('status').getByText('Opened in a new tab.').waitFor({timeout:5000});
- const child=popup.locator('iframe[title="App"]');await child.waitFor();
- assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
- assert.equal(await child.getAttribute('src'),wrapper,'blank shell embeds the real Worker root');
- let embedded;for(let i=0;i<200&&!embedded;i++){embedded=popup.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!embedded)await popup.waitForTimeout(100)}assert.ok(embedded,'popup launcher should load');
- await embedded.getByPlaceholder('Search Google or type URL',{exact:true}).waitFor({timeout:45000});
- assert.equal(await popup.evaluate(()=>window.opener===null),true);
- signedIn=false;
- const secondPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const second=await secondPromise;await second.waitForURL('about:blank',{timeout:10000});
- let signedOutFrame;for(let i=0;i<200&&!signedOutFrame;i++){signedOutFrame=second.frames().find(f=>f.url().startsWith(base+'index.svg'));if(!signedOutFrame)await second.waitForTimeout(100)}assert.ok(signedOutFrame);
- const login=signedOutFrame.locator('#cg-continue');await login.waitFor({state:'visible',timeout:15000});
- const loginUrl=new URL(await login.getAttribute('href'));assert.equal(loginUrl.searchParams.get('return'),wrapper,'signed-out popup must return to the exact Worker root');
- console.log('PASS: user-activated Settings handoff opens sandboxed about:blank launcher with fixture sign-in');
- await context.close();
+ for(const mode of ['none','blank','blob','not-ready']){
+  const context=await browser.newContext({viewport:{width:1366,height:768}});
+  let signedIn=true;
+  await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
+  await context.route('https://www.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<h1>GOOGLE_FIXTURE</h1>'}));
+  await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
+  await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
+  await context.route(base+'chunks/fcuaFGHF.js*',r=>r.fulfill({contentType:'text/javascript',body:settings}));
+  await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${signedIn},entry:${signedIn}},e.origin)})</script>`}));
+  const page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
+  await frame.evaluate(async chosen=>{
+    const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+    await new Promise((ok,no)=>{const tx=db.transaction('kv','readwrite'),s=tx.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,cosmicCloakMode:chosen,cloakFixtureMarker:'preserve-me'},'options');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close();
+  },mode==='not-ready'?'blank':mode);
+  await page.reload();frame=await launcher(page);
+  if(mode==='none'){
+    await page.waitForTimeout(1500);
+    assert.equal(await frame.locator('#cosmic-cloak-prompt').count(),0,'no-cloak must not prompt');
+    assert.equal(page.url(),'https://parent.test/');
+  } else {
+    // Automatic opening is blocked without a fresh browser gesture. Retry is
+    // explicit and trusted; the original tab must remain until shell is ready.
+    const button=frame.getByRole('button',{name:'Open cloaked tab'});await button.waitFor({state:'visible',timeout:15000});
+    assert.equal(page.url(),'https://parent.test/');
+    if(mode==='not-ready')signedIn=false;
+    const popupPromise=page.waitForEvent('popup',{timeout:10000});await button.focus();await page.keyboard.press('Enter');const popup=await popupPromise;
+    await popup.waitForURL(mode==='blob'?/^blob:/:/^about:blank$/, {timeout:10000});
+    const child=popup.locator('#dogehub-cloak-frame');await child.waitFor({timeout:10000});
+    assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
+    assert.equal(new URL(await child.getAttribute('src')).searchParams.get('cosmic_cloak_shell'),'1');
+    if(mode==='not-ready'){
+      await page.waitForTimeout(3000);assert.equal(page.url(),'https://parent.test/','never redirect before signed-in shell is ready');
+    } else {
+      const inner=await launcher(popup);
+      assert.ok(new URL(inner.url()).searchParams.get('cosmic_cloak_shell')==='1','shell marker prevents recursive cloaking');
+      await page.waitForURL('https://www.google.com/',{timeout:25000});
+      assert.equal(await popup.evaluate(()=>window.opener===null),true);
+      const stored=await inner.evaluate(async()=>{const db=await new Promise(ok=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result)});return await new Promise(ok=>{const r=db.transaction('kv').objectStore('kv').get('options');r.onsuccess=()=>{db.close();ok(r.result)}})});
+      assert.equal(stored.cosmicCloakMode,mode);assert.equal(stored.cloakFixtureMarker,'preserve-me');
+    }
+  }
+  console.log('PASS: '+mode+' fixture');await context.close();
+ }
 } finally {await browser.close()}
