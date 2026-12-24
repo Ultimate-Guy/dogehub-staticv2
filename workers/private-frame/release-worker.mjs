@@ -2,6 +2,7 @@
 // frame URLs and headers are not secret. This Worker has no embedded credentials.
 const CDN = 'https://cdn.jsdelivr.net/gh/Ultimate-Guy/dogehub-staticv2@main/index.svg';
 const REFS = 'https://github.com/Ultimate-Guy/dogehub-staticv2/info/refs?service=git-upload-pack';
+const API = 'https://api.github.com/repos/Ultimate-Guy/dogehub-staticv2/commits/main';
 
 // Only the launcher iframe can request a fixed about:blank shell, and only
 // while the browser reports an active user gesture. It cannot choose a URL.
@@ -62,28 +63,61 @@ async function checkedFetch(url, options = {}) {
   return response;
 }
 
-async function verifiedRelease() {
-  try {
-    // The public Git ref advertisement is revalidated on every opening; no
-    // prior browser profile or per-edge SHA cache can hide a new main commit.
-    const refs = await checkedFetch(REFS, {headers:{'User-Agent':'DogeHub-release-check','Cache-Control':'no-cache'}});
-    const text = await refs.text();
-    if (text.length > 1_000_000) throw new Error('ref advertisement too large');
-    const matches = [...text.matchAll(/([a-f0-9]{40}) refs\/heads\/main(?:\x00|\n|$)/g)];
-    if (matches.length !== 1) throw new Error('invalid main ref');
-    const sha = matches[0][1];
-    const keyed = new URL(CDN); keyed.searchParams.set('cosmic_release', sha);
-    const immutable = CDN.replace('@main/', '@' + sha + '/');
-    const [main, pinned] = await Promise.all([checkedFetch(keyed.href), checkedFetch(immutable)]);
-    const [a,b] = await Promise.all([main.arrayBuffer(),pinned.arrayBuffer()]);
-    if (!a.byteLength || a.byteLength > 2_000_000 || a.byteLength !== b.byteLength) throw new Error('release size mismatch');
-    const one = new Uint8Array(a), two = new Uint8Array(b);
-    if (one.some((value, index) => value !== two[index])) throw new Error('release bytes mismatch');
-    return sha;
-  } catch {
-    // An old SHA on an @main URL is not a pin: never claim it still matches.
-    return null;
-  }
+function releaseUrl(key, returnTo) {
+  const target = new URL(CDN);
+  target.searchParams.set('cosmic_release', key);
+  target.searchParams.set('cosmic_wrapper_return', returnTo);
+  return target;
+}
+
+async function bytes(url) {
+  const response = await checkedFetch(url);
+  const result = await response.arrayBuffer();
+  if (!result.byteLength || result.byteLength > 2_000_000) throw new Error('invalid launcher size');
+  return new Uint8Array(result);
+}
+
+function equalBytes(a, b) {
+  return a.length === b.length && !a.some((value, index) => value !== b[index]);
+}
+
+async function gitRef() {
+  const response = await checkedFetch(REFS, {headers:{'User-Agent':'DogeHub-release-check','Cache-Control':'no-cache'}});
+  const text = await response.text();
+  if (text.length > 1_000_000) throw new Error('ref advertisement too large');
+  const matches = [...text.matchAll(/([a-f0-9]{40}) refs\/heads\/main(?:\x00|\n|$)/g)];
+  if (matches.length !== 1) throw new Error('invalid main ref');
+  return matches[0][1];
+}
+
+async function apiRef() {
+  const response = await checkedFetch(API, {headers:{'User-Agent':'DogeHub-release-check','Accept':'application/vnd.github+json','Cache-Control':'no-cache'}});
+  const {sha} = await response.json();
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('invalid main ref');
+  return sha;
+}
+
+async function verifiedRelease(returnTo) {
+  const sha = await Promise.any([gitRef(), apiRef()]);
+  const target = releaseUrl(sha, returnTo);
+  const immutable = CDN.replace('@main/', '@' + sha + '/');
+  const [main, pinned] = await Promise.all([bytes(target.href), bytes(immutable)]);
+  if (!equalBytes(main, pinned)) throw new Error('release bytes mismatch');
+  return {key:sha, mode:'verified'};
+}
+
+async function contentRelease(returnTo) {
+  // If the commit service is unavailable, use a fresh, content-addressed key
+  // rather than strand users or pretend an unverified Git SHA was verified.
+  const probe = new URL(CDN);
+  probe.searchParams.set('cosmic_probe', crypto.randomUUID());
+  const content = await bytes(probe.href);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', content));
+  const digest = [...hash].map(value => value.toString(16).padStart(2, '0')).join('');
+  const key = 'content-' + digest;
+  const served = await bytes(releaseUrl(key, returnTo).href);
+  if (!equalBytes(content, served)) throw new Error('content fallback bytes mismatch');
+  return {key, mode:'content-fallback'};
 }
 
 export default {
@@ -93,11 +127,14 @@ export default {
     }
     const config = loadConfig(env);
     if (!config) return new Response('Frame configuration unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
-    const release = await verifiedRelease();
-    if (!release) return new Response('Release verification temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
-    const target = new URL(config.target);
-    target.searchParams.set('cosmic_release', release);
-    target.searchParams.set('cosmic_wrapper_return', new URL('/', request.url).href);
+    const returnTo = new URL('/', request.url).href;
+    let release;
+    try { release = await verifiedRelease(returnTo); }
+    catch (_) {
+      try { release = await contentRelease(returnTo); }
+      catch (_) { return new Response('Launcher temporarily unavailable. Please try again.', { status: 503, headers: { 'Cache-Control': 'no-store' } }); }
+    }
+    const target = releaseUrl(release.key, returnTo);
     const hash = await scriptHash(HANDOFF_SCRIPT);
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -108,6 +145,7 @@ export default {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        'X-Dogehub-Release-Mode': release.mode,
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-src 'self' ${config.targetOrigin}; frame-ancestors 'self' ${config.parentOrigin}; base-uri 'none'; form-action 'none'`
       }
