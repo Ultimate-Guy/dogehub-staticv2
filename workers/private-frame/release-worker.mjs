@@ -68,6 +68,8 @@ const HANDOFF_SCRIPT = `(() => {
           pending = false;
           try {
             window.top.location.replace('https://www.google.com/');
+            // If a browser silently ignores navigation, offer a user gesture.
+            setTimeout(() => reply('navigation-blocked'), 1500);
           } catch (_) {
             reply('navigation-blocked');
           }

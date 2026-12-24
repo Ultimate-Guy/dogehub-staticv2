@@ -21,7 +21,7 @@ const settings=await readFile(new URL('../chunks/fcuaFGHF.js',import.meta.url),'
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
 async function launcher(page){for(let i=0;i<400;i++){const f=page.frames().find(x=>x.url().startsWith(base+'index.svg'));if(f&&await f.getByPlaceholder('Search Google or type URL',{exact:true}).isVisible().catch(()=>false))return f;await page.waitForTimeout(100)}throw new Error('launcher missing')}
 try {
- for(const mode of ['none','blank','blob','not-ready']){
+ for(const mode of ['privacy-ui','none','blank','blob','not-ready']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
   let page, popupSignedIn=true;
   await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
@@ -31,6 +31,17 @@ try {
   await context.route(base+'chunks/fcuaFGHF.js*',r=>r.fulfill({contentType:'text/javascript',body:settings}));
   await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn}},e.origin)})</script>`}));
   page=await context.newPage();await page.goto('https://parent.test/');let frame=await launcher(page);
+  if(mode==='privacy-ui'){
+    await frame.getByText('Settings',{exact:true}).first().click();
+    try {
+      const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});await privacy.click();
+      await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000});
+      console.log('PASS: real Privacy settings UI');
+    } catch(e) {
+      console.error('Privacy UI state', JSON.stringify(await Promise.all(page.frames().map(async f=>({url:f.url().split('?')[0],body:await f.evaluate(()=>document.body?.innerText?.slice(0,2000)||'').catch(()=>'' )})))));throw e;
+    }
+    await context.close();continue;
+  }
   await frame.evaluate(async chosen=>{
     const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
     await new Promise((ok,no)=>{const tx=db.transaction('kv','readwrite'),s=tx.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,cosmicCloakMode:chosen,cloakFixtureMarker:'preserve-me'},'options');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close();
