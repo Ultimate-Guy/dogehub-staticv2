@@ -37,7 +37,7 @@ try {
     if(!await frame.getByText('Privacy',{exact:true}).first().isVisible())
       await frame.getByText('Settings',{exact:true}).first().click();
     const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});await privacy.click();
-    try { await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000}); } catch(e) { console.error('SETTINGS BODY',await frame.locator('body').innerText(),'ERRORS',JSON.stringify(errors)); throw e; }
+    try { await frame.getByText('Launch cloaking',{exact:true}).waitFor({state:'visible',timeout:10000}); } catch(e) { console.error('SETTINGS BODY',await frame.locator('body').innerText(),'ERRORS',JSON.stringify(errors),'STATE',JSON.stringify(await Promise.all(page.frames().map(async f=>({url:f.url(),html:await f.evaluate(()=>document.querySelector('#root')?.innerHTML.slice(-10000)).catch(()=>null)}))))); throw e; }
     console.log('PASS: real Privacy settings UI');
     await context.close();continue;
   }
