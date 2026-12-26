@@ -68,8 +68,8 @@ production data.
 
    ```sh
    python3 staging/test-builder.py
-   python3 staging/build-private-stage.py staging/private-origins.local.json staging-output
-   node staging/test-private-stage.mjs staging-output
+   python3 staging/build-private-stage.py staging/private-origins.local.json staging/private-output
+   node staging/test-private-stage.mjs staging/private-output
    ```
 
    The output directory must not already exist. Inspect `manifest.json`, the
@@ -97,18 +97,33 @@ account through their usual approved process; do not share credentials here.
    `dogehub-pr40-stage-companion` do not name existing services. If they do,
    stop and review unique names and the companion service binding first.
    Check that the four staging-only Access applications are already enforced.
-2. In the generated output directory, run Wrangler **dry runs** for
-   `assets.wrangler.toml`, `relay.wrangler.toml`, and
-   `companion.wrangler.toml` (`npx wrangler deploy --dry-run --config <file>`).
+2. In the generated output directory, run:
+
+   ```sh
+   cd staging/private-output
+   npx wrangler@4 deploy --dry-run --config assets.wrangler.toml
+   npx wrangler@4 deploy --dry-run --config relay.wrangler.toml
+   npx wrangler@4 deploy --dry-run --config companion.wrangler.toml
+   ```
+
    Verify that assets use the `ASSETS` binding with Worker-first routing,
    companion uses only `ASSET_SERVICE` for `dogehub-pr40-stage-assets`, and no
    production routes or secrets are listed. The three configs install no route.
-3. Only after approval, deploy the asset and relay Workers to the isolated
-   staging account, then deploy the companion Worker using their respective
-   configs. The companion returns 503 until its staging secrets are set. In
-   Cloudflare, create companion secrets `CDN_URL` as the reviewed staging asset
-   origin plus `/index.svg` and `ALLOWED_EMBED_ORIGIN` as the exact staging
-   Cosmic origin. Do not put values in chat, Git, or Wrangler config files.
+3. Only after approval, and after confirming Wrangler targets the isolated
+   staging account, run from the generated output directory:
+
+   ```sh
+   npx wrangler@4 deploy --config assets.wrangler.toml
+   npx wrangler@4 deploy --config relay.wrangler.toml
+   npx wrangler@4 deploy --config companion.wrangler.toml
+   npx wrangler@4 secret put CDN_URL --config companion.wrangler.toml
+   npx wrangler@4 secret put ALLOWED_EMBED_ORIGIN --config companion.wrangler.toml
+   ```
+
+   Enter values only in Wrangler's private prompts: `CDN_URL` is the reviewed
+   staging asset origin plus `/index.svg`; `ALLOWED_EMBED_ORIGIN` is the exact
+   staging Cosmic origin. The companion returns 503 until both secrets are set.
+   Do not put values in chat, Git, shell arguments, or Wrangler config files.
 4. Attach only the matching private staging custom domains in Cloudflare, with
    their reviewed Access policies already enforced. Confirm workers.dev and
    preview URLs remain disabled and that no production domain or route changed.
