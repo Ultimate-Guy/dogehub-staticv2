@@ -42,7 +42,7 @@ function parentCoordinator(workerOrigin) {
         if(!popup){active.source.postMessage({type:'dogehub-cloak-parent-result',requestId,status:'blocked'},workerOrigin);active=null;return;}
         const shell=new URL('/?cosmic_cloak_shell=1',workerOrigin).href;
         const script='('+popupListener.toString()+')('+JSON.stringify(workerOrigin)+','+JSON.stringify(requestId)+')';
-        const html='<!doctype html><title>Cosmic Pr-xy</title><iframe id="dogehub-cloak-frame" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms" src="'+shell+'"></iframe><scr'+'ipt>'+script+'</scr'+'ipt>';
+        const html='<!doctype html><title>Cosmic Pr-xy</title><iframe id="dogehub-cloak-frame" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation" src="'+shell+'"></iframe><scr'+'ipt>'+script+'</scr'+'ipt>';
         if(mode==='blob')popup.location.replace(URL.createObjectURL(new Blob([html],{type:'text/html'})));
         else {popup.document.open();popup.document.write(html);popup.document.close();}
       };
@@ -117,7 +117,7 @@ try {
     }
     await popup.waitForURL(mode==='blob'?/^blob:/:/^about:blank$/, {timeout:10000});
     const child=popup.locator('#dogehub-cloak-frame');await child.waitFor({timeout:10000});
-    assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms');
+    assert.equal(await child.getAttribute('sandbox'),'allow-scripts allow-same-origin allow-top-navigation-by-user-activation');
     assert.equal(new URL(await child.getAttribute('src')).searchParams.get('cosmic_cloak_shell'),'1');
     if(mode==='not-ready'){
       await page.waitForTimeout(3000);assert.equal(page.url(),'https://parent.test/','never redirect before signed-in shell is ready');
