@@ -21,10 +21,10 @@ const settings=await readFile(new URL('../chunks/fcuaFGHF.js',import.meta.url),'
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
 async function launcher(page){for(let i=0;i<400;i++){const f=page.frames().find(x=>x.url().startsWith(base+'index.svg'));if(f&&await f.getByPlaceholder('Search Google or type URL',{exact:true}).isVisible().catch(()=>false))return f;await page.waitForTimeout(100)}throw new Error('launcher missing')}
 try {
- for(const mode of ['privacy-ui','other-user','other-user-saved','none','blank','blob','not-ready']){
+ for(const mode of ['privacy-ui','other-user','other-user-saved','none','blank','blob','not-ready','embedded-blocked']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
   let page, popupSignedIn=true;
-  await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
+  await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe ${mode==='embedded-blocked'?'sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation"':''} src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
   await context.route('https://www.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<h1>GOOGLE_FIXTURE</h1>'}));
   await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
   await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
@@ -47,7 +47,7 @@ try {
   await frame.evaluate(async chosen=>{
     const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
     await new Promise((ok,no)=>{const tx=db.transaction('kv','readwrite'),s=tx.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,cosmicCloakMode:chosen,cloakFixtureMarker:'preserve-me'},'options');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close();
-  },mode==='not-ready'||mode==='other-user-saved'?'blank':mode);
+  },['not-ready','other-user-saved','embedded-blocked'].includes(mode)?'blank':mode);
   let popup=null;page.on('popup',p=>{popup=p});
   if(mode==='not-ready')popupSignedIn=false;
   await page.reload();
@@ -66,6 +66,15 @@ try {
         if(await b.isVisible().catch(()=>false)){frame=f;button=b;break}
       }
       if(!popup&&!button)await page.waitForTimeout(100);
+    }
+    if(mode==='embedded-blocked'){
+      assert.equal(popup,null,'sandboxed embedding must not open a popup');
+      assert.ok(button,'blocked popup must offer a retry');
+      await button.focus();await page.keyboard.press('Enter');await page.waitForTimeout(1000);
+      assert.equal(popup,null,'sandbox restriction also blocks user-activated retry');
+      assert.equal(page.url(),'https://parent.test/','never redirect when popup is blocked');
+      console.log('PASS: embedded sandbox blocks popup without redirect');
+      await context.close();continue;
     }
     if(!popup){
       assert.ok(button,'expected automatic popup or retry prompt');
