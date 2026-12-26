@@ -9,18 +9,40 @@ const API = 'https://api.github.com/repos/Ultimate-Guy/dogehub-staticv2/commits/
 const HANDOFF_SCRIPT = `(() => {
   const frame = document.getElementById('appframe');
   const isShell = new URL(location.href).searchParams.get('cosmic_cloak_shell') === '1';
-  let pending = false;
+  const allowedParent = /*PARENT_ORIGIN*/;
+  let pending = false, relayId = null, relayTimer = null;
   function reply(status) {
     frame.contentWindow.postMessage({type:'dogehub-cloak-result', status}, 'https://cdn.jsdelivr.net');
   }
   addEventListener('message', event => {
+    if (event.source === window.parent && window.parent !== window && event.origin === allowedParent &&
+        event.data?.type === 'dogehub-cloak-parent-result' && relayId && event.data.requestId === relayId &&
+        ['prompted','cancelled','blocked','failed','navigation-blocked'].includes(event.data.status)) {
+      clearTimeout(relayTimer); relayTimer = null;
+      if (event.data.status !== 'prompted') { relayId = null; pending = false; }
+      else relayTimer = setTimeout(() => { relayId = null; pending = false; reply('parent-unavailable'); }, 120000);
+      reply(event.data.status);
+      return;
+    }
     if (event.source !== frame.contentWindow || event.origin !== 'https://cdn.jsdelivr.net') return;
     if (event.data?.type === 'dogehub-cloak-app-ready' && isShell) {
       document.documentElement.dataset.dogehubCloakReady = '1';
+      if (window.parent !== window) {
+        const ready = {type:'dogehub-cloak-shell-ready'};
+        window.parent.postMessage(ready, allowedParent);
+        if (allowedParent !== location.origin) window.parent.postMessage(ready, location.origin);
+      }
       return;
     }
     if (event.data?.type !== 'dogehub-auto-cloak' || isShell || pending ||
         !['blank','blob'].includes(event.data.mode)) return;
+    if (window.parent !== window) {
+      pending = true;
+      relayId = crypto.randomUUID();
+      window.parent.postMessage({type:'dogehub-cloak-parent-request', requestId:relayId, mode:event.data.mode}, allowedParent);
+      relayTimer = setTimeout(() => { relayId = null; pending = false; reply('parent-unavailable'); }, 3000);
+      return;
+    }
     if (!navigator.userActivation?.isActive) { reply('blocked'); return; }
     let popup = null, blobUrl = null, timer = null;
     const fail = () => {
@@ -183,11 +205,12 @@ export default {
     }
     const target = releaseUrl(release.key, returnTo);
     if (new URL(request.url).searchParams.get('cosmic_cloak_shell') === '1') target.searchParams.set('cosmic_cloak_shell', '1');
-    const hash = await scriptHash(HANDOFF_SCRIPT);
+    const handoffScript = HANDOFF_SCRIPT.replace('/*PARENT_ORIGIN*/', JSON.stringify(config.parentOrigin));
+    const hash = await scriptHash(handoffScript);
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070d16}iframe{display:block;width:100%;height:100%;border:0}</style></head>
-<body><iframe id="appframe" title="App" src="${escapeAttribute(target.href)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"></iframe><script>${HANDOFF_SCRIPT}</script></body></html>`;
+<body><iframe id="appframe" title="App" src="${escapeAttribute(target.href)}" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation allow-forms"></iframe><script>${handoffScript}</script></body></html>`;
     return new Response(request.method === 'HEAD' ? null : html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',

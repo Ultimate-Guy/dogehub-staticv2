@@ -92,9 +92,11 @@
     let settled = false;
     const handler = message => {
       if (message.source !== window.parent || message.origin !== origin || message.data?.type !== 'dogehub-cloak-result') return;
+      if (message.data.status === 'prompted') { settled = true; cloakPrompt?.remove(); return; }
       settled = true; window.removeEventListener('message', handler);
       if (message.data.status === 'blocked') showCloakPrompt(mode, 'Your browser blocked the cloaked tab. Allow pop-ups, then try again.');
       else if (message.data.status === 'failed') showCloakPrompt(mode, 'The cloaked tab was not ready. Try again; this tab has not been redirected.');
+      else if (message.data.status === 'parent-unavailable') showCloakPrompt(mode, 'Cosmic could not open a cloaked tab from this embedded view. Continue here or open the pr00xy directly.');
       else if (message.data.status === 'navigation-blocked') showCloakPrompt(mode, 'The cloaked tab is ready. Your browser blocked the automatic redirect.', true);
     };
     window.addEventListener('message', handler);
@@ -102,7 +104,7 @@
     setTimeout(() => {
       window.removeEventListener('message', handler);
       if (!settled) showCloakPrompt(mode, 'The cloaking handoff did not respond. The Worker may need an update.');
-    }, 25000);
+    }, 125000);
   }
 
   function maybeAutoCloak() {
