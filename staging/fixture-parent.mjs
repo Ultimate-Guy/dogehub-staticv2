@@ -1,5 +1,5 @@
 // Test-only simulated Cosmic top-level coordinator. Not production code.
-export function parentCoordinator(workerOrigin) {
+export function parentCoordinator(workerOrigin, scenario = 'normal') {
   const frame=document.querySelector('iframe');
   let active=null, popup=null;
   function popupListener(expectedOrigin, requestId) {
@@ -15,9 +15,11 @@ export function parentCoordinator(workerOrigin) {
       active={mode,requestId,source:event.source};
       event.source.postMessage({type:'dogehub-cloak-parent-result',requestId,status:'prompted'},workerOrigin);
       const button=document.createElement('button');button.textContent='Open cloaked tab';document.body.appendChild(button);
+      const cancel=document.createElement('button');cancel.textContent='Cancel cloak';document.body.appendChild(cancel);
+      cancel.onclick=()=>{active.source.postMessage({type:'dogehub-cloak-parent-result',requestId,status:'cancelled'},workerOrigin);active=null;button.remove();cancel.remove()};
       button.onclick=()=>{
-        popup=window.open('about:blank','_blank');
-        if(!popup){active.source.postMessage({type:'dogehub-cloak-parent-result',requestId,status:'blocked'},workerOrigin);active=null;return;}
+        popup=scenario==='blocked'?null:window.open('about:blank','_blank');
+        if(!popup){active.source.postMessage({type:'dogehub-cloak-parent-result',requestId,status:'blocked'},workerOrigin);active=null;button.remove();cancel.remove();return;}
         const shell=new URL('/?cosmic_cloak_shell=1',workerOrigin).href;
         const script='('+popupListener.toString()+')('+JSON.stringify(workerOrigin)+','+JSON.stringify(requestId)+')';
         const html='<!doctype html><title>Cosmic Pr-xy</title><iframe id="dogehub-cloak-frame" sandbox="allow-scripts allow-same-origin allow-top-navigation-by-user-activation" src="'+shell+'"></iframe><scr'+'ipt>'+script+'</scr'+'ipt>';
