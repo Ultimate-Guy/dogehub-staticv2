@@ -21,7 +21,7 @@ const settings=await readFile(new URL('../chunks/fcuaFGHF.js',import.meta.url),'
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
 async function launcher(page){for(let i=0;i<400;i++){const f=page.frames().find(x=>x.url().startsWith(base+'index.svg'));if(f&&await f.getByPlaceholder('Search Google or type URL',{exact:true}).isVisible().catch(()=>false))return f;await page.waitForTimeout(100)}throw new Error('launcher missing')}
 try {
- for(const mode of ['privacy-ui','none','blank','blob','not-ready']){
+ for(const mode of ['privacy-ui','other-user','other-user-saved','none','blank','blob','not-ready']){
   const context=await browser.newContext({viewport:{width:1366,height:768}});
   let page, popupSignedIn=true;
   await context.route('https://parent.test/',r=>r.fulfill({contentType:'text/html',body:`<iframe src="${wrapper}" style="width:100vw;height:100vh;border:0"></iframe>`}));
@@ -29,28 +29,29 @@ try {
   await context.route(wrapper+'**',r=>{const u=new URL(r.request().url());return r.fulfill(responses[u.searchParams.get('cosmic_cloak_shell')==='1'?'?cosmic_cloak_shell=1':''])});
   await context.route(base+'index.svg*',r=>r.fulfill({contentType:'image/svg+xml',body:candidate}));
   await context.route(base+'chunks/fcuaFGHF.js*',r=>r.fulfill({contentType:'text/javascript',body:settings}));
-  await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn}},e.origin)})</script>`}));
+  await context.route('https://ultimate-guy.github.io/dogehub-staticv2/',r=>r.fulfill({contentType:'text/html',body:`<script>addEventListener('message',e=>{if(e.data?.type==='dogehub-cosmic-check-request')e.source.postMessage({type:'dogehub-cosmic-check',signedIn:${r.request().frame().page()===page || popupSignedIn},entry:${r.request().frame().page()===page || popupSignedIn},allowAutoCloak:${!mode.startsWith('other-user')}},e.origin)})</script>`}));
   page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e.stack||e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));await page.goto('https://parent.test/');let frame=await launcher(page);
-  if(mode==='privacy-ui'){
+  if(mode==='privacy-ui'||mode==='other-user'){
     // The bundled launcher consumes its first click for its existing ad flow.
     await frame.getByText('Settings',{exact:true}).first().click();
     if(!await frame.getByText('Privacy',{exact:true}).first().isVisible())
       await frame.getByText('Settings',{exact:true}).first().click();
     const privacy=frame.getByText('Privacy',{exact:true}).first();await privacy.waitFor({state:'visible',timeout:12000});
     const control=frame.getByText('Launch cloaking',{exact:true});
-    if(!await control.isVisible()) await privacy.click();
-    await control.waitFor({state:'visible',timeout:10000});
-    console.log('PASS: real Privacy settings UI');
+    if(mode==='other-user') { assert.equal(await control.count(),0,'other users must not see Auto Cloak'); }
+    else { if(!await control.isVisible()) await privacy.click(); await control.waitFor({state:'visible',timeout:10000}); }
+    assert.equal(await frame.locator('#cosmic-blank-settings').count(),0,'no separate settings popup');
+    console.log('PASS: real Privacy settings UI '+mode);
     await context.close();continue;
   }
   await frame.evaluate(async chosen=>{
     const db=await new Promise((ok,no)=>{const r=indexedDB.open('dub-opt');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
     await new Promise((ok,no)=>{const tx=db.transaction('kv','readwrite'),s=tx.objectStore('kv'),r=s.get('options');r.onsuccess=()=>s.put({...r.result,cosmicCloakMode:chosen,cloakFixtureMarker:'preserve-me'},'options');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close();
-  },mode==='not-ready'?'blank':mode);
+  },mode==='not-ready'||mode==='other-user-saved'?'blank':mode);
   let popup=null;page.on('popup',p=>{popup=p});
   if(mode==='not-ready')popupSignedIn=false;
   await page.reload();
-  if(mode==='none'){
+  if(mode==='none'||mode==='other-user-saved'){
     frame=await launcher(page);await page.waitForTimeout(1500);
     assert.equal(await frame.locator('#cosmic-cloak-prompt').count(),0,'no-cloak must not prompt');
     assert.equal(page.url(),'https://parent.test/');assert.equal(popup,null);

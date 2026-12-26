@@ -3,7 +3,7 @@
  *
  * 1. Asks the check page on GitHub Pages whether this browser is signed in to
  *    Cosmic with Entry. The check page only answers the parent that asked, and
- *    the reply carries two booleans, never a token or password.
+ *    the reply carries status booleans, never a token or password.
  * 2. Signed in with Entry: removes this gate and loads the Pr-xy engine
  *    (./UqXob4bh.js) on this page, the same as the earlier CDN build.
  * 3. Otherwise: shows "Continue with Cosmic", which opens Cosmic's login page in
@@ -200,13 +200,14 @@
     button.hidden = false;
   }
 
-  function finish(signedIn, entry) {
+  function finish(signedIn, entry, allowAutoCloak = false) {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
     window.removeEventListener('message', onMessage);
     if (frame) frame.remove();
     if (signedIn && entry) {
+      window.__COSMIC_ALLOW_AUTO_CLOAK__ = allowAutoCloak === true;
       startEngine();
     } else if (signedIn) {
       showSignIn('You are signed in to Cosmic, but Cosmic Entry is required to open Cosmic Pr-xy.');
@@ -219,7 +220,7 @@
     if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
     const data = event.data;
     if (!data || data.type !== 'dogehub-cosmic-check') return;
-    finish(data.signedIn === true, data.entry === true);
+    finish(data.signedIn === true, data.entry === true, data.allowAutoCloak === true);
   }
 
   const checkUrl = checkPageUrl();

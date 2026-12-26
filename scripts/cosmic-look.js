@@ -108,7 +108,7 @@
   function maybeAutoCloak() {
     if (cloakChecked || !document.body || document.getElementById('cosmic-gate')) return;
     cloakChecked = true;
-    if (new URL(location.href).searchParams.get('cosmic_cloak_shell') === '1' || !window.indexedDB) return;
+    if (window.__COSMIC_ALLOW_AUTO_CLOAK__ !== true || new URL(location.href).searchParams.get('cosmic_cloak_shell') === '1' || !window.indexedDB) return;
     try {
       const request = indexedDB.open('dub-opt');
       request.onerror = () => {};
