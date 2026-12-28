@@ -5,9 +5,12 @@ separate DogeHub staging code from pinned Git commit
 `4a289615d71d4eb6e39a8bec2c88eecc78200ddb`. It does not update production
 Workers, routes, secrets, or PRs. Cosmic's matching candidate is
 `53733ed47695b4752534ac95d83b05842bb92ff9`. The staging builder itself is a
-new change and must be reviewed independently before use. It does not contain
-or deploy the Cosmic staging patch, account registry, Entry secrets or Access
-policies. No real-account, retained personal profile or Cloudflare test has
+new change and must be reviewed independently before use. The pinned `4a28961`
+source predates the later ultra-violet reload-loop fix (`dbeed13`), so this
+staging bundle does **not** test or contain that fix. Coordinate and review a
+new candidate pin before using staging to validate any later changes. It does
+not contain or deploy the Cosmic staging patch, account registry, Entry secrets
+or Access policies. No real-account, retained personal profile or Cloudflare test has
 been performed by this repository's offline tests.
 
 ## What this draft builds
