@@ -1,0 +1,4 @@
+.test-output/
+private-output*/
+__pycache__/
+*.local.json

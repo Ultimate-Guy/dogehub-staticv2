@@ -19,7 +19,13 @@ const close=s=>new Promise(resolve=>s.close(resolve));
 let origin,relay,browser,vite;
 try {
   let requests=0;
-  origin=http.createServer((req,res)=>{requests++;if(req.url==='/redirect'){res.writeHead(302,{location:'/landing'});res.end();return;}res.writeHead(req.url==='/notfound'?404:200,{'content-type':'text/html'});res.end(req.url==='/notfound'?'<h1>REAL_404</h1>':'<!doctype html><h1>AUTO_TARGET_OK</h1>');});
+  origin=http.createServer((req,res)=>{
+    requests++;
+    if(req.url==='/redirect'){res.writeHead(302,{location:'/landing'});res.end();return;}
+    if(req.url==='/slow-image'){setTimeout(()=>{if(!res.destroyed)res.writeHead(200,{'content-type':'image/gif'}).end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64'))},35000);return;}
+    res.writeHead(req.url==='/notfound'?404:200,{'content-type':'text/html'});
+    res.end(req.url==='/notfound'?'<h1>REAL_404</h1>':`<!doctype html><h1>AUTO_TARGET_OK</h1><input aria-label="Unsent fixture text"><a href="/after-navigation">Next fixture page</a>${req.url==='/slow-page'?'<img src="/slow-image">':''}${req.url==='/legit-uv-id'?'<span id="uvHostname">Legitimate site content</span>':''}`);
+  });
   const originPort=await listen(origin);
   wisp.options.allow_loopback_ips=true;wisp.options.hostname_whitelist=[/^127\.0\.0\.1$/];
   wisp.options.port_whitelist=[originPort];wisp.options.allow_udp_streams=false;
@@ -78,6 +84,48 @@ try {
     assert.equal(page.frames().some(f=>f.url().includes('/q/r/')),false,'do not fall back on success');
     await context.close();await vite.close();vite=null;
     console.log('PASS: automatic mode starts with scram-jet');
+  }
+  if(process.env.TEST_UV_STABILITY) {
+    const {context,page}=await scenario({mode:'uv',path:'/legit-uv-id'});
+    let f;for(let i=0;i<300&&!f;i++){const candidate=page.frames().find(x=>x.url().includes('/q/r/'));if(candidate&&await candidate.getByText('Legitimate site content').isVisible().catch(()=>false))f=candidate;else await page.waitForTimeout(100)}
+    assert.ok(f,'explicit ultra-violet fixture did not render');
+    const count=requests;let repeated=0;page.on('framenavigated',frame=>{if(frame===f)repeated++});
+    await page.waitForTimeout(3000);
+    assert.equal(requests,count,'legitimate page must not be requested again because of its element IDs');
+    assert.equal(repeated,0,'legitimate page must not reload automatically');
+    await context.close();await vite.close();vite=null;
+    console.log('PASS: explicit ultra-violet preserves a legitimate page with a common element ID');
+    const failure=await scenario({mode:'uv',failUv:true});
+    let errorFrame;for(let i=0;i<300&&!errorFrame;i++){const candidate=failure.page.frames().find(x=>x.url().includes('/q/r/'));if(candidate&&await candidate.getByText('transport error').isVisible().catch(()=>false))errorFrame=candidate;else await failure.page.waitForTimeout(100)}
+    assert.ok(errorFrame,'explicit ultra-violet failure must remain visible');
+    let repeatedFailure=0;failure.page.on('framenavigated',frame=>{if(frame===errorFrame)repeatedFailure++});
+    await failure.page.waitForTimeout(3000);
+    assert.equal(repeatedFailure,0,'explicit ultra-violet failure must not retry in a loop');
+    await errorFrame.getByText('transport error').waitFor({timeout:5000});
+    await failure.context.close();await vite.close();vite=null;
+    console.log('PASS: explicit ultra-violet failure remains visible without repeated navigation');
+  }
+  if(process.env.TEST_REDIRECT_STABILITY) {
+    for(const targetPath of ['/redirect','/slow-page']) {
+      const {context,page}=await scenario({path:targetPath});
+      let f;for(let i=0;i<300&&!f;i++){const candidate=page.frames().find(x=>x.url().includes('/sj2-route/'));if(candidate&&await candidate.getByText('AUTO_TARGET_OK').isVisible().catch(()=>false))f=candidate;else await page.waitForTimeout(100)}
+      assert.ok(f,'scram-jet fixture did not show initial content for '+targetPath);
+      if(targetPath==='/redirect'){
+        await f.getByText('Next fixture page').click();
+        await f.getByText('AUTO_TARGET_OK').waitFor({timeout:15000});
+      }
+      const field=f.getByLabel('Unsent fixture text');await field.fill('preserve unsent text');
+      const initialUrl=f.url();let reloaded=0;
+      page.on('framenavigated',frame=>{if(frame===f)reloaded++});
+      await page.waitForTimeout(32000);
+      assert.ok(page.frames().includes(f),'active scram-jet frame was replaced after '+targetPath);
+      assert.equal(f.url(),initialUrl,'active document navigated unexpectedly after '+targetPath);
+      assert.equal(await field.inputValue(),'preserve unsent text','active document reloaded or lost its state after '+targetPath);
+      assert.equal(reloaded,0,'active document navigated again after '+targetPath);
+      assert.equal(page.frames().some(frame=>frame.url().includes('/q/r/')),false,'active document was switched to ultra-violet after '+targetPath);
+      await context.close();await vite.close();vite=null;
+      console.log('PASS: active page state and engine remain stable beyond fallback timeout for '+targetPath);
+    }
   }
   if(process.env.TEST_SLOW_TIMEOUT) {
     const {context,page}=await scenario({stallScr:true});

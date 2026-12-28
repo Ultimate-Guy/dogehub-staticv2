@@ -33,6 +33,7 @@ assert.match(html,/sandbox="allow-scripts allow-same-origin allow-top-navigation
 assert.doesNotMatch(html,/allow-popups|allow-top-navigation(?:[ "])/);
 assert.equal(result.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
 assert.equal((await worker.fetch(req('HEAD'),env)).status,200);assert.equal((await worker.fetch(req('POST'),env)).status,405);
+const shell=await worker.fetch(new Request('https://worker.test/?cosmic_cloak_shell=1'),env);assert.ok((await shell.text()).includes('&amp;cosmic_cloak_shell=1'),'shell marker must reach launcher');
 version=sha2;result=await worker.fetch(req(),env);assert.ok((await result.text()).includes('cosmic_release='+sha2),'new main is automatic');
 refsDown=true;result=await worker.fetch(req(),env);assert.equal(result.headers.get('x-dogehub-release-mode'),'verified','GitHub API is an independent ref fallback');
 apiDown=true;result=await worker.fetch(req(),env);assert.equal(result.status,200);assert.equal(result.headers.get('x-dogehub-release-mode'),'content-fallback');

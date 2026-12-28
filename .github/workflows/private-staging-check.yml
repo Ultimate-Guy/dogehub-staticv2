@@ -1,0 +1,33 @@
+name: Private staging draft checks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['staging/**', '.github/workflows/private-staging-check.yml']
+  pull_request:
+    paths: ['staging/**', '.github/workflows/private-staging-check.yml']
+permissions:
+  contents: read
+jobs:
+  staging-fixture:
+    name: Offline staging builder and browser fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Verify deterministic builder, pinned assets and failure cases
+        run: python3 staging/test-builder.py
+      - name: Build isolated fake-origin fixture
+        run: python3 staging/build-private-stage.py staging/test-origins.example.json "$RUNNER_TEMP/dogehub-stage"
+      - name: Exercise fake-origin staging chain in Chromium
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node staging/test-staging-browser.mjs "$RUNNER_TEMP/dogehub-stage"

@@ -15,7 +15,7 @@
   <script>
   (() => {
     'use strict';
-    // Cosmic's session page. It answers only this page, with two booleans.
+    // Cosmic's session page. It answers only this page with status booleans.
     const COSMIC = 'https://cosmicv2.v75ultimate.workers.dev';
     const COSMIC_CHECK = COSMIC + '/apps/cosmic-pr-xy/session-check.html';
     // Only the jsDelivr CDN may ask this page. Other sites get no reply.
@@ -39,12 +39,12 @@
       frame.contentWindow.postMessage({ type: 'cosmic-prxy-session-request' }, COSMIC);
     }
 
-    function reply(signedIn, entry) {
+    function reply(signedIn, entry, allowAutoCloak = false) {
       if (!pending) return;
       const target = pending;
       pending = null;
       clearTimeout(timer);
-      target.source.postMessage({ type: 'dogehub-cosmic-check', signedIn, entry }, target.origin);
+      target.source.postMessage({ type: 'dogehub-cosmic-check', signedIn, entry, allowAutoCloak: signedIn && entry && allowAutoCloak }, target.origin);
     }
 
     window.addEventListener('message', (event) => {
@@ -59,7 +59,7 @@
       }
       if (event.origin === COSMIC && event.source === frame.contentWindow
           && data && data.type === 'cosmic-prxy-session') {
-        reply(data.signedIn === true, data.entry === true);
+        reply(data.signedIn === true, data.entry === true, data.allowAutoCloak === true);
       }
     });
   })();

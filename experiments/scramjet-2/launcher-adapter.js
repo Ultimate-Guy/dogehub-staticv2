@@ -76,9 +76,13 @@ async function start() {
 // Only automatic, launcher-initiated GET navigations use fallback. A successful
 // HTTP response (including a site's own 404/500) is not an engine failure.
 const NAVIGATION_TIMEOUT = 30000;
-export function suppressBuiltinRetry(element) {
-  const state = frames.get(element);
-  return !!state && state.mode === 'auto';
+export function suppressBuiltinRetry(_element) {
+  // The bundled launcher otherwise calls location.replace on every load and
+  // every polling tick when a page contains an ultra-violet error element ID.
+  // Legitimate pages can use the same IDs, and repeating a navigation can lose
+  // user state or repeat a request. Leave errors visible for a manual retry;
+  // automatic mode has its own bounded initial-navigation fallback below.
+  return true;
 }
 function removeError(element) {
   const box = element.parentElement?.querySelector('[data-engine-fallback-error]');

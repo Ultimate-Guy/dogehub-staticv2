@@ -1,0 +1,37 @@
+name: Pr00xy connection stability fixture
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'experiments/scramjet-2/test/automatic-fallback.mjs'
+      - '.github/workflows/connection-stability.yml'
+permissions:
+  contents: read
+jobs:
+  stability:
+    name: Active page and slow-resource stability
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser dependencies
+        working-directory: experiments/scramjet-2
+        run: npm ci --no-audit --no-fund
+      - name: Test redirects, active-page state and a slow subresource
+        working-directory: experiments/scramjet-2
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TEST_REDIRECT_STABILITY: '1'
+          TEST_UV_STABILITY: '1'
+        run: |
+          if node test/automatic-fallback.mjs > "$RUNNER_TEMP/stability.log" 2>&1; then
+            cat "$RUNNER_TEMP/stability.log"
+          else
+            tail -n 18 "$RUNNER_TEMP/stability.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
