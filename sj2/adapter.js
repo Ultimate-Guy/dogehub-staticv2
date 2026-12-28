@@ -1680,9 +1680,8 @@ async function start() {
   return controller;
 }
 var NAVIGATION_TIMEOUT = 3e4;
-function suppressBuiltinRetry(element) {
-  const state = frames.get(element);
-  return !!state && state.mode === "auto";
+function suppressBuiltinRetry(_element) {
+  return true;
 }
 function removeError(element) {
   const box = element.parentElement?.querySelector("[data-engine-fallback-error]");

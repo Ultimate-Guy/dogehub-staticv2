@@ -95,6 +95,15 @@ try {
     assert.equal(repeated,0,'legitimate page must not reload automatically');
     await context.close();await vite.close();vite=null;
     console.log('PASS: explicit ultra-violet preserves a legitimate page with a common element ID');
+    const failure=await scenario({mode:'uv',failUv:true});
+    let errorFrame;for(let i=0;i<300&&!errorFrame;i++){const candidate=failure.page.frames().find(x=>x.url().includes('/q/r/'));if(candidate&&await candidate.getByText('transport error').isVisible().catch(()=>false))errorFrame=candidate;else await failure.page.waitForTimeout(100)}
+    assert.ok(errorFrame,'explicit ultra-violet failure must remain visible');
+    let repeatedFailure=0;failure.page.on('framenavigated',frame=>{if(frame===errorFrame)repeatedFailure++});
+    await failure.page.waitForTimeout(3000);
+    assert.equal(repeatedFailure,0,'explicit ultra-violet failure must not retry in a loop');
+    await errorFrame.getByText('transport error').waitFor({timeout:5000});
+    await failure.context.close();await vite.close();vite=null;
+    console.log('PASS: explicit ultra-violet failure remains visible without repeated navigation');
   }
   if(process.env.TEST_REDIRECT_STABILITY) {
     for(const targetPath of ['/redirect','/slow-page']) {
