@@ -28,4 +28,10 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           TEST_REDIRECT_STABILITY: '1'
           TEST_UV_STABILITY: '1'
-        run: node test/automatic-fallback.mjs
+        run: |
+          if node test/automatic-fallback.mjs > "$RUNNER_TEMP/stability.log" 2>&1; then
+            cat "$RUNNER_TEMP/stability.log"
+          else
+            tail -n 18 "$RUNNER_TEMP/stability.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
