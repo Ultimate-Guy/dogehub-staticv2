@@ -24,7 +24,7 @@ try {
     if(req.url==='/redirect'){res.writeHead(302,{location:'/landing'});res.end();return;}
     if(req.url==='/slow-image'){setTimeout(()=>{if(!res.destroyed)res.writeHead(200,{'content-type':'image/gif'}).end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64'))},35000);return;}
     res.writeHead(req.url==='/notfound'?404:200,{'content-type':'text/html'});
-    res.end(req.url==='/notfound'?'<h1>REAL_404</h1>':`<!doctype html><h1>AUTO_TARGET_OK</h1><input aria-label="Unsent fixture text"><a href="/after-navigation">Next fixture page</a>${req.url==='/slow-page'?'<img src="/slow-image">':''}`);
+    res.end(req.url==='/notfound'?'<h1>REAL_404</h1>':`<!doctype html><h1>AUTO_TARGET_OK</h1><input aria-label="Unsent fixture text"><a href="/after-navigation">Next fixture page</a>${req.url==='/slow-page'?'<img src="/slow-image">':''}${req.url==='/legit-uv-id'?'<span id="uvHostname">Legitimate site content</span>':''}`);
   });
   const originPort=await listen(origin);
   wisp.options.allow_loopback_ips=true;wisp.options.hostname_whitelist=[/^127\.0\.0\.1$/];
@@ -84,6 +84,17 @@ try {
     assert.equal(page.frames().some(f=>f.url().includes('/q/r/')),false,'do not fall back on success');
     await context.close();await vite.close();vite=null;
     console.log('PASS: automatic mode starts with scram-jet');
+  }
+  if(process.env.TEST_UV_STABILITY) {
+    const {context,page}=await scenario({mode:'uv',path:'/legit-uv-id'});
+    let f;for(let i=0;i<300&&!f;i++){const candidate=page.frames().find(x=>x.url().includes('/q/r/'));if(candidate&&await candidate.getByText('Legitimate site content').isVisible().catch(()=>false))f=candidate;else await page.waitForTimeout(100)}
+    assert.ok(f,'explicit ultra-violet fixture did not render');
+    const count=requests;let repeated=0;page.on('framenavigated',frame=>{if(frame===f)repeated++});
+    await page.waitForTimeout(3000);
+    assert.equal(requests,count,'legitimate page must not be requested again because of its element IDs');
+    assert.equal(repeated,0,'legitimate page must not reload automatically');
+    await context.close();await vite.close();vite=null;
+    console.log('PASS: explicit ultra-violet preserves a legitimate page with a common element ID');
   }
   if(process.env.TEST_REDIRECT_STABILITY) {
     for(const targetPath of ['/redirect','/slow-page']) {
